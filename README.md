@@ -75,3 +75,5 @@ Keep the repository private unless you are ready to share the source and include
 Drive files play in the site's own player, so the shared mute button and stop-on-scroll work. The Worker looks for a web-sized copy at `site/media/<Drive file ID>.mp4` or `.jpg` first (H.264, under 25 MB). If there is none, it passes the file through from Drive, but only for files in a visible project. If that fails, the page shows Google's player.
 
 One video can be the promo, shown above the work. Choose it in the editor with **Set as promo**. Without a promo, the section is not shown.
+
+New Drive files are copied automatically: `.github/workflows/media.yml` checks the live site every hour, runs `scripts/copy-media.mjs` and commits the copies. Files that cannot be copied are listed as warnings in the run. GitHub turns off scheduled jobs after 60 days without repository activity; turn it back on in the Actions tab.

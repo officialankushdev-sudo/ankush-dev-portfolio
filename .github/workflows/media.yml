@@ -1,0 +1,29 @@
+# Copies new Google Drive files from the live site into site/media. Cloudflare then publishes them.
+name: copy media
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/copy-media.mjs, .github/workflows/media.yml]
+permissions:
+  contents: write
+concurrency: copy-media
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+      - run: node scripts/copy-media.mjs
+      - name: Publish new copies
+        run: |
+          git add site/media
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add web copies of new Drive files"
+          git pull --rebase origin main
+          git push origin HEAD:main
