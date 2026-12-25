@@ -34,10 +34,10 @@ el('restoreBase').onclick=()=>{
 };
 const fields=['url','title','tag','poster','description','mode'];
 let timer,session='',current=null,busy=false;
-function notice(text='',bad=false) {
+function notice(text='',bad=false,stay=false) {
   el('message').textContent=text;
   el('message').className=bad?'bad':'';
-  if(text) window.scrollTo(0,0);
+  if(text&&!stay) window.scrollTo(0,0);
 }
 function edit(p=null) {
   current=p;
@@ -56,13 +56,15 @@ const make=(type,text,cls)=>{const n=document.createElement(type);if(text)n.text
 let savedItems=[],items=[];
 const featured='base-1'; // This project has its own place at the top of the page.
 function draw() {
-  el('total').textContent='Projects ('+items.length+')';
   el('orderTools').hidden=items.every((p,i)=>p.id===savedItems[i].id);
-  const movable=items.filter(p=>p.id!==featured);
-  el('rows').replaceChildren(...items.map(p=>{
+  const movable=items.filter(p=>p.id!==featured&&!p.hidden),removed=items.filter(p=>p.hidden);
+  el('total').textContent='Projects ('+(items.length-removed.length)+')';
+  el('removedBox').hidden=!removed.length;
+  el('removedTotal').textContent='Removed from your site ('+removed.length+')';
+  const line=p=>{
     const row=make('div','','row'),info=make('div',p.title),moves=make('div','','moves');
-    info.append(make('small',(p.id===featured?'Top of the page · ':'')+(p.hidden?'Hidden · ':'')+(p.original?'Original · ':'')+p.kind));
-    if(p.id!==featured) for(const [text,label,step] of [['↑','up',-1],['↓','down',1]]) {
+    info.append(make('small',(p.id===featured?'Top of the page · ':'')+(p.original?'Original · ':'')+p.kind));
+    if(movable.includes(p)) for(const [text,label,step] of [['↑','up',-1],['↓','down',1]]) {
       const b=make('button',text),to=movable[movable.indexOf(p)+step];
       b.type='button';b.disabled=!to;b.dataset.move=p.id+step;b.setAttribute('aria-label','Move '+p.title+' '+label);
       b.onclick=()=>{
@@ -74,10 +76,18 @@ function draw() {
       moves.append(b);
     }
     const change=make('button','Edit');change.type='button';change.onclick=()=>{notice();edit(p)};
-    moves.append(change);row.append(info,moves);
+    const quick=make('button',p.hidden?'Restore':'Delete',p.hidden?'':'delete');quick.type='button';
+    quick.setAttribute('aria-label',(p.hidden?'Restore ':'Delete ')+p.title);
+    quick.onclick=()=>p.hidden?restore(p):quickDelete(p);
+    moves.append(change,quick);row.append(info,moves);
     return row;
-  }));
+  };
+  el('rows').replaceChildren(...items.filter(p=>!p.hidden).map(line));
+  el('removed').replaceChildren(...removed.map(line));
 }
+// Original projects are part of the site files, so deleting one hides it. Added projects leave the database.
+const restore=p=>request('PUT',{...p,hidden:false},{text:'Restored “'+p.title+'”.'});
+const quickDelete=p=>request(...p.id.startsWith('base-')?['PUT',{...p,hidden:true}]:['DELETE',{id:p.id}],{text:'Deleted “'+p.title+'”.',id:p.id,undo:()=>restore(p)});
 el('undoOrder').onclick=()=>{items=[...savedItems];draw()};
 el('saveOrder').onclick=()=>request('PUT',{section:'order',ids:items.map(p=>p.id)});
 const when=ms=>new Date(ms).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
@@ -107,13 +117,13 @@ function signOut() {
   el('enquiries').replaceChildren();el('errors').replaceChildren();items=savedItems=[];
   el('rows').replaceChildren();edit();notice();
 }
-async function request(method,payload) {
+async function request(method,payload,quick) {
   if(busy) return;
   const auth=method==='POST'?{'X-Portfolio-Login':btoa(Array.from(new TextEncoder().encode(JSON.stringify([el('username').value.trim(),el('key').value])),b=>String.fromCharCode(b)).join(''))}:{'X-Portfolio-Session':session};
   if(el('setup'))auth['X-Setup-Code']=el('setup').value.trim();
   const savingHero=payload?.section==='hero';
   busy=true;let done;
-  if(savingHero){notice();el('heroStatus').textContent='Saving…'}else notice('Connecting…');
+  if(savingHero){notice();el('heroStatus').textContent='Saving…'}else notice(quick?'Saving…':'Connecting…',false,!!quick);
   document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=true);
   try {
     const res=await fetch('/api/projects',{method,headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
@@ -133,11 +143,20 @@ async function request(method,payload) {
       savedHero=data.hero||originalHero;
       fillHero(savedHero);el('heroBox').hidden=false;
     }
-    savedItems=data.items;
-    if(payload.section!=='enquiry')items=[...savedItems]; // Deleting an enquiry keeps an unsaved order.
+    // Deleting from a list keeps an order that has not been saved yet.
+    const place=(quick||payload.section==='enquiry')&&!el('orderTools').hidden?new Map(items.map((p,i)=>[p.id,i])):null;
+    savedItems=data.items;items=[...savedItems];
+    if(place)items.sort((a,b)=>(place.get(a.id)??-1)-(place.get(b.id)??-1));
     drawInbox(data);
-    done=()=>{draw();if(payload.section==='enquiry'){notice('Enquiry deleted.');return}edit();notice(method==='POST'?'':'Saved. Your site shows the change within a minute.')};
-  } catch(e) {if(savingHero)el('heroStatus').textContent='Could not save. Your edits are still here.';notice(e.message||'Check the connection and sign in again.',true)}
+    done=()=>{draw();
+      if(quick) {
+        if(current&&current.id===payload.id){const y=scrollY;edit();scrollTo(0,y)}
+        notice(quick.text,false,true);
+        if(quick.undo){const b=make('button','Undo');b.type='button';b.onclick=quick.undo;el('message').append(' ',b)}
+        return;
+      }
+      if(payload.section==='enquiry'){notice('Enquiry deleted.');return}edit();notice(method==='POST'?'':'Saved. Your site shows the change within a minute.')};
+  } catch(e) {if(savingHero)el('heroStatus').textContent='Could not save. Your edits are still here.';notice(e.message||'Check the connection and sign in again.',true,!!quick&&!!session)}
   finally {busy=false;document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=false);if(done)done();else if(session)draw()}
 }
 el('login').onsubmit=e=>{e.preventDefault();request('POST',{})};

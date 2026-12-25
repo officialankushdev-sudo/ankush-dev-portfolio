@@ -68,3 +68,22 @@ run('hiding the top film widens the hero',desktop,async({open,session})=>{
   const admin=await session();await admin('PUT',{id:'base-1',url:'assets/ai-advertising-paradox.mp4',title:'x',hidden:true});
   const page=await open();await page.locator('.hero-grid.solo').waitFor();assert.equal(await page.locator('#feature').count(),0);
 });
+run('projects are deleted in one click and can be undone',phone,async({open,call,session})=>{
+  const add=await session();await add('PUT',{url:'https://example.com/work',title:'My link'});
+  const page=await open('/Ankush');let asked=0;page.on('dialog',()=>asked++);
+  await page.fill('#username','ankush');await page.fill('#key',KEY);await page.click('#login button');await page.waitForSelector('#panel:visible');
+  const titles=async()=>(await call('GET','/api/projects')).data.items.map(p=>p.title);
+  const press=name=>page.getByRole('button',{name,exact:true}).click();
+  await press('Delete My link');await page.getByText('Deleted “My link”.').waitFor();
+  assert.ok(!(await titles()).includes('My link'));
+  await press('Undo');await page.getByText('Restored “My link”.').waitFor();
+  assert.equal((await titles())[0],'My link');
+  await press('Move Stop The Skip up'); // An order that is not saved yet survives a delete.
+  await press('Delete Gear Mein Kyun?');await page.getByText('Deleted “Gear Mein Kyun?”.').waitFor();
+  assert.ok(!(await titles()).includes('Gear Mein Kyun?'));assert.ok(await page.isVisible('#saveOrder'));
+  assert.ok(await page.evaluate(()=>scrollY>300),'the page stays where it was');
+  await page.click('#removedTotal');await press('Restore Gear Mein Kyun?');await page.getByText('Restored “Gear Mein Kyun?”.').waitFor();
+  assert.ok((await titles()).includes('Gear Mein Kyun?'));
+  assert.equal(asked,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.SHOT){await press('Delete Forgot Santa?');await page.getByText('Deleted “Forgot').waitFor();await page.screenshot({path:process.env.SHOT})}
+});

@@ -71,8 +71,11 @@ input,textarea,select{max-width:100%}
 .inbox .message{white-space:pre-line;color:var(--ink);margin:8px 0 0;font-weight:400}
 .inbox .row>button{flex:none}
 .inbox a{color:#284421;font-weight:650}
-#errorBox{margin-top:16px}#errorBox summary{cursor:pointer;font-weight:650}
-.moves{display:flex;gap:6px;flex:none}
+#message button{background:white;margin-left:8px}
+.moves .delete{color:#a63525}
+#removedBox{margin-top:18px}#removedBox summary{padding:10px 0}
+#errorBox{margin-top:16px}#errorBox summary,#removedBox summary{cursor:pointer;font-weight:650}
+.moves{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none}
 .moves button{min-width:44px;min-height:44px;padding:8px 10px}
 #orderTools{position:sticky;top:6px;background:white;padding:10px 0;z-index:1}
 @media(max-width:450px){.projects .row{flex-wrap:wrap}.projects .row>div:first-child{flex:1 1 100%}}
@@ -133,9 +136,10 @@ input,textarea,select{max-width:100%}
 <section class="list projects"><h2 id="total">Projects</h2>
 <p>Use the arrows to change the order on your site, then save.</p>
 <div class="tools" id="orderTools" hidden><button class="primary" type="button" id="saveOrder">Save order</button><button type="button" id="undoOrder">Undo</button></div>
-<div id="rows"></div></section>
+<div id="rows"></div>
+<details id="removedBox" hidden><summary id="removedTotal">Removed from your site</summary><div id="removed"></div></details></section>
 </div>
 </main>
-<script src="/admin.js?v=5"></script>
+<script src="/admin.js?v=6"></script>
 </body>
 </html>
