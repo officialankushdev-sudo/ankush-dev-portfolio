@@ -2,7 +2,7 @@
 
 Version 1.0.0 of Ankush Dev’s responsive portfolio for Cloudflare Pages.
 
-The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, restarts with sound from the center button and stops when scrolled away. The other 15 original cards use temporary artwork until their files or links are supplied. Original filenames are in site/_worker.js. The temporary preview’s expiry and private access configuration are excluded.
+The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. The other 15 original cards use temporary artwork until their files or links are supplied. Original filenames are in site/_worker.js. The temporary preview’s expiry and private access configuration are excluded.
 
 ## Deployment
 
@@ -15,7 +15,7 @@ The first film, The AI Advertising Paradox, is included as a web-optimized MP4. 
 
 The editor uses a random in-memory session for up to 30 minutes. Sign out to revoke it. D1 limits sign-in to five attempts per address and 25 total per 15-minute window. A successful login clears the address counter. Keep D1 separate between deployments. If rotating credentials after suspected exposure, clear login_sessions in D1 too. Keep HTTPS enabled.
 
-The content security policy in site/_headers includes the SHA-256 hash of the inline portfolio script. Update that hash whenever the script changes. Test video playback and login on the deployed domain.
+The homepage is split into index.html, styles.css and app.js. The content security policy in site/_headers only allows scripts served from the site itself, so keep scripts out of the HTML. Test video playback and login on the deployed domain.
 
 ## Managing work
 
