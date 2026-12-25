@@ -82,6 +82,8 @@ run('projects are deleted in one click and can be undone',phone,async({open,call
   await press('Delete Gear Mein Kyun?');await page.getByText('Deleted “Gear Mein Kyun?”.').waitFor();
   assert.ok(!(await titles()).includes('Gear Mein Kyun?'));assert.ok(await page.isVisible('#saveOrder'));
   assert.ok(await page.evaluate(()=>scrollY>300),'the page stays where it was');
+  const box=s=>page.locator(s).boundingBox(),note=await box('#message'),bar=await box('#orderTools');
+  assert.ok(note.y>=0&&note.y+note.height<=bar.y&&bar.y+bar.height<=845,'message and order bar are both visible');
   await page.click('#removedTotal');await press('Restore Gear Mein Kyun?');await page.getByText('Restored “Gear Mein Kyun?”.').waitFor();
   assert.ok((await titles()).includes('Gear Mein Kyun?'));
   assert.equal(asked,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
