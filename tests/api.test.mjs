@@ -116,3 +116,15 @@ run('a database failure is recorded without exposing details',{},async({call,db,
   const row=await until(()=>db.prepare('SELECT * FROM error_log').first());
   assert.equal(row.place,'GET /api/projects');
 });
+run('films support partial requests, which iPhones need',{},async({mf,url})=>{
+  const file=readFileSync(site+'assets/ai-advertising-paradox.mp4'),size=file.length;
+  const get=range=>mf.dispatchFetch(url+'/assets/ai-advertising-paradox.mp4',{headers:range?{Range:range}:{}});
+  for(const [range,from,to] of [['bytes=0-1',0,1],['bytes=100-199',100,199],['bytes='+(size-5)+'-',size-5,size-1],['bytes=-10',size-10,size-1],['bytes=5-99999999',5,size-1]]) {
+    const res=await get(range),body=Buffer.from(await res.arrayBuffer());
+    assert.equal(res.status,206);assert.equal(res.headers.get('Content-Range'),`bytes ${from}-${to}/${size}`);
+    assert.ok(body.equals(file.subarray(from,to+1)),range);
+  }
+  const full=await get();assert.equal(full.status,200);assert.equal(full.headers.get('Accept-Ranges'),'bytes');assert.equal((await full.arrayBuffer()).byteLength,size);
+  assert.equal((await get('bytes='+size+'-')).status,416);
+  assert.equal((await mf.dispatchFetch(url+'/assets/missing.mp4')).status,404);
+});

@@ -1,0 +1,17 @@
+{
+  // Settings for hosting on Cloudflare Workers (npx wrangler deploy).
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "ankush-dev-portfolio",
+  "main": "site/_worker.js",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true, // Keep ALERT_EMAIL and other variables set in the dashboard.
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/admin*", "!/admin.js", "/assets/*.mp4", "/assets/*.webm"]
+  }
+  // The database goes here once it exists. Bindings added only in the dashboard are removed by the next deploy.
+  // "d1_databases": [{ "binding": "DB", "database_name": "ankush-portfolio", "database_id": "..." }]
+}

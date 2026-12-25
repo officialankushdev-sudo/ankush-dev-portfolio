@@ -1,22 +1,26 @@
 # Ankush Portfolio
 
-Version 1.0.0 of Ankush Dev’s responsive portfolio for Cloudflare Pages.
+Version 1.0.0 of Ankush Dev’s responsive portfolio for Cloudflare.
 
 The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. With a mouse, other videos play on hover, and turning sound on for one turns it on for all until it is switched off. On touch screens the most visible video plays muted. The other 15 original cards use temporary artwork until their files or links are supplied. Every original project is listed once, in site/projects.json. The temporary preview’s expiry and private access configuration are excluded.
 
 ## Deployment
 
-1. In Cloudflare Pages, connect this GitHub repository and choose main for production. Use no framework, leave the build command empty and set the output directory to site.
-2. Create a D1 database and bind it to the Pages project under the name DB.
-3. Generate a random key of 32 to 256 letters, digits, underscores or dashes. Store it as an encrypted Pages secret named ADMIN_KEY. Keep the value out of Git.
-4. Redeploy after configuring both settings. Open /Ankush and sign in with ADMIN_USERNAME (default `ankush`) and ADMIN_KEY as the password. The tables are created automatically, including when updating from an earlier version. Preview deployments should have separate credentials and storage.
+The site runs on Cloudflare Workers, using the settings in wrangler.jsonc.
+
+1. In Cloudflare, open Workers & Pages, import this GitHub repository and choose main. Leave the build command empty and the deploy command as `npx wrangler deploy`. Preview builds can stay off. The project name must match `name` in wrangler.jsonc. The public site works after this step.
+2. Create a D1 database and add its ID to wrangler.jsonc as `"d1_databases": [{ "binding": "DB", "database_name": "...", "database_id": "..." }]`. The ID is not a secret. Do not add the binding only in the dashboard, because the next deploy would remove it.
+3. Generate a random key of 32 to 256 letters, digits, underscores or dashes. In the Worker's Settings, under Variables and Secrets, add it with the type Secret and the name ADMIN_KEY. Build variables are a different setting and do not reach the site. Keep the value out of Git.
+4. Open /Ankush and sign in with ADMIN_USERNAME (default `ankush`) and ADMIN_KEY as the password. The tables are created automatically, including when updating from an earlier version.
+
+Cloudflare Pages also works: use no framework, no build command and the output directory `site`, then bind D1 as DB and add ADMIN_KEY in the Pages settings.
 
 ## Enquiry alerts
 
 The contact form saves each enquiry in D1 and lists it in the editor. To get an email as well:
 
 1. Create a free account at resend.com with the address that should receive alerts, then create an API key.
-2. In the Pages project settings, add the key as an encrypted secret named RESEND_API_KEY, and add a variable named ALERT_EMAIL with that same address.
+2. In the project's Variables and Secrets, add the key as an encrypted secret named RESEND_API_KEY, and add a variable named ALERT_EMAIL with that same address.
 3. Redeploy, send yourself a test enquiry and check spam too.
 
 Resend's test sender only delivers to your own account address. To alert another address, verify a domain in Resend and set ALERT_FROM, for example `Portfolio <hello@yourdomain.com>`. If an alert fails, the enquiry is still saved and the failure appears under Recent errors in the editor.

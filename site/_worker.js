@@ -312,10 +312,29 @@ async function api(request,env,ctx) {
   }
   return saved(request,env);
 }
+// Workers static assets ignore Range requests, but iPhones need them to play video.
+async function film(request,env) {
+  const plain=new Headers(request.headers);
+  plain.delete('Range');
+  const res=await env.ASSETS.fetch(new Request(request.url,{method:request.method,headers:plain}));
+  if(res.status!==200) return res;
+  const head=new Headers(res.headers);
+  head.set('Accept-Ranges','bytes');
+  const match=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||''),ifRange=request.headers.get('If-Range');
+  if(request.method!=='GET'||!match||!(match[1]||match[2])||(ifRange&&ifRange!==res.headers.get('ETag'))) return new Response(res.body,{headers:head});
+  const data=await res.arrayBuffer(),size=data.byteLength;
+  const from=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+  const to=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
+  if(from>to) return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+  head.set('Content-Range','bytes '+from+'-'+to+'/'+size);
+  head.set('Content-Length',String(to-from+1));
+  return new Response(data.slice(from,to+1),{status:206,headers:head});
+}
 export default {
   async fetch(request,env,ctx) {
     const path=new URL(request.url).pathname;
     if(/^\/admin(?:\.html|\/|$)/i.test(path))return new Response('Not found',{status:404,headers});
+    if(/^\/assets\/.+\.(mp4|webm)$/i.test(path))return film(request,env);
     const handler={'/api/projects':api,'/api/contact':contact}[path];
     if(!handler)return env.ASSETS.fetch(request);
     if(!env.DB)return error('Connect a D1 database named DB, then redeploy.',503);
