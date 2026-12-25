@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Portfolio admin · Ankush Dev</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3f5ec;color:#151a10;font:16px/1.45 system-ui,sans-serif}
+header{background:#10120f;color:#f3f5ec}
+header>div,main{margin:auto;max-width:1150px;padding:22px 5vw}
+header>div,.bar,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{font-size:20px;letter-spacing:-1px}
+strong span,header a{color:#c6fa41}
+header a{font-size:14px}
+h1,h2{letter-spacing:-.055em;line-height:1.08;margin:0 0 18px}
+h1{font-size:clamp(34px,4vw,48px)}
+p{color:#56624e}
+form,.list{background:white;border:1px solid #d7deca;padding:clamp(18px,3vw,32px);border-radius:16px}
+#login{max-width:470px;margin:10vh auto 0}
+label{display:block;font-weight:650;margin:15px 0;font-size:14px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{display:block;font-weight:400;border:1px solid #b8c1af;border-radius:8px;background:white;margin-top:6px;padding:12px;width:100%;font-size:16px}
+input[type=checkbox]{display:inline;width:auto;accent-color:#273f0b;margin-right:7px}
+textarea{resize:vertical}
+button{padding:10px 15px;border-radius:24px;cursor:pointer;border:1px solid #c2cbb9;background:none;font-size:14px;font-weight:650}
+button:hover{border-color:#161912}
+button.primary{background:#c6fa41;border:none;padding:13px 21px}
+button:disabled{opacity:.5;cursor:wait}
+#panel{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px}
+#edit,.list,.row div{min-width:0}
+.row{padding:15px 0;border-bottom:1px solid #d8dfce;overflow-wrap:anywhere}
+.row:last-child{border-bottom:none}
+small{font-size:13px;color:#616b56;display:block;margin-top:6px;font-weight:400}
+#message{position:sticky;top:6px;z-index:1;border-radius:8px;background:#d8f9a6;color:#25320f;padding:14px;margin:12px 0}
+#message:empty{display:none}
+#message.bad{background:#ffe3dc;color:#902f17}
+#remove{color:#a63525}
+.tools{justify-content:flex-start;flex-wrap:wrap}
+.bar{margin:17px 0;flex-wrap:wrap}.bar a{font-weight:600;color:#284421}
+@media(max-width:750px){#panel{grid-template-columns:100%}header strong{font-size:16px}main{padding-top:10px}}
+#heroBox{margin:0 0 1.4rem;border-radius:16px;background:white;border:1px solid #d7deca;overflow:hidden}
+#heroBox summary{padding:1.25rem;cursor:pointer;font-size:1.15rem;font-weight:700}
+#heroForm{border:0;border-radius:0;padding-top:0}
+.heroLayout{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+#sample{background:#10120f;color:white;padding:24px;border-radius:12px;overflow-wrap:anywhere;white-space:pre-line}
+#sample strong{font-size:clamp(26px,3vw,36px);line-height:1.08;letter-spacing:-.055em;display:block}
+#sampleAccent{color:#c6fa41}
+#sample p{color:#d2d6ca;margin-bottom:0}
+.heroLayout>div{min-width:0}
+#heroStatus{margin:10px 0 0}
+@media(max-width:750px){.heroLayout{grid-template-columns:100%;gap:8px}}
+ :root{--accent:#c6fb42;--ink:#10120f}
+body{background:#f5f5ee;color:var(--ink)}
+.brand{display:flex;gap:9px;align-items:center;text-decoration:none;color:#f5f5ee;font-size:21px;letter-spacing:-.055em;font-weight:800}
+header>div{min-height:80px;padding-block:15px}
+header a:last-child{font-size:14px;text-decoration:none;font-weight:600}
+#login{margin-top:clamp(24px,9vh,90px);border-top:5px solid var(--accent)}
+#login:before{content:"ANKUSH DEV  /  EDITOR";display:block;font:bold 12px monospace;letter-spacing:.15em;margin-bottom:20px;color:#58614e}
+#login button{width:100%;margin-top:10px}
+#heroBox summary{background:var(--ink);color:var(--accent)}
+#heroForm{padding-top:20px}
+button.primary{background:var(--accent);color:var(--ink)}
+button.primary:hover{background:#b3ec26}
+:focus-visible{outline:3px solid #758d22;outline-offset:3px}
+input,textarea,select{max-width:100%}
+@media(max-width:450px){.brand{font-size:18px}.brand svg{width:30px}header a:last-child{font-size:12px}header>div{min-height:72px}.bar h1{font-size:29px}}
+</style>
+</head>
+<body>
+<header><div><a class="brand" href="/"><svg width="40" height="34" viewBox="0 0 44 34" aria-hidden="true"><path fill="var(--accent)" d="M0 30 14 4h9L9 30zm13 0L27 4h3a13 13 0 0 1 0 26h-5l4-8h1a5 5 0 0 0 2-9L23 30Z"/></svg>Ankush Dev</a><a href="/" target="_blank" rel="noopener">View portfolio ↗</a></div></header>
+<main>
+<div id="message" role="status"></div>
+<form id="login">
+<h1>Portfolio admin</h1>
+<p>Sign in to publish links and manage your work.</p>
+<label>Username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label>
+<label>Password<input id="key" type="password" required maxlength="256" autocomplete="current-password"></label>
+<button class="primary">Sign in →</button>
+</form>
+<div id="toolbar" class="bar" hidden><h1>Portfolio</h1><button id="logout">Sign out</button></div>
+<details id="heroBox" hidden>
+<summary>Hero section</summary>
+<form id="heroForm">
+<div class="heroLayout">
+<div>
+<label>Main text<textarea id="headline" rows="2" maxlength="100" required></textarea></label>
+<label>Highlighted line (optional)<textarea id="accent" rows="2" maxlength="100"></textarea></label>
+<label>Subtext<textarea id="subtext" rows="4" maxlength="600" required></textarea></label>
+<label><input type="checkbox" id="separate">Use different subtext on mobile</label>
+<label id="mobileLabel">Mobile subtext<textarea id="mobile" rows="4" maxlength="600"></textarea></label>
+</div>
+<div>
+<label>Preview<select id="sampleDevice"><option>Desktop</option><option>Mobile</option></select></label>
+<div id="sample"><strong id="sampleTitle"></strong><strong id="sampleAccent"></strong><p id="sampleText"></p></div>
+<small>Check the wording here. Line breaks depend on screen width.</small>
+</div>
+</div>
+<div class="tools"><button class="primary">Save hero</button><button type="button" id="undoHero">Undo edits</button><button type="button" id="defaults">Load original text</button></div>
+<p id="heroStatus" role="status"></p>
+</form>
+</details>
+<div id="panel" hidden>
+<form id="edit">
+<h2 id="heading">Add a project</h2>
+<label>Project link<input id="url" required maxlength="2048" placeholder="https://" spellcheck="false" autocapitalize="off"></label>
+<small>For Google Drive videos, paste the file’s sharing link and leave Detect automatically selected. Viewers need access to the file. YouTube, Shorts and Vimeo also support inline playback.</small>
+<label>Display as<select id="mode"><option value="auto">Detect automatically</option><option value="video">Direct video</option><option value="image">Image or Drive image</option><option value="link">External link</option></select></label>
+<label>Title<input id="title" maxlength="100" placeholder="Optional · defaults to the website name"></label>
+<label>Category<input id="tag" maxlength="60" placeholder="Example · PRODUCT FILM"></label>
+<label>Cover image link<input id="poster" maxlength="2048" placeholder="Optional · https://…" spellcheck="false" autocapitalize="off"><small>For direct videos and external links.</small></label>
+<label>Description<textarea id="description" rows="3" maxlength="500"></textarea></label>
+<label><input type="checkbox" id="hide">Hide from the portfolio</label>
+<div class="tools"><button class="primary" id="save">Publish</button><button id="cancel" type="button" hidden>Cancel</button><button id="restoreBase" type="button" hidden>Restore original</button><button id="remove" type="button" hidden>Remove</button></div>
+</form>
+<section class="list"><h2 id="total">Projects</h2><div id="rows"></div></section>
+</div>
+</main>
+<script src="/admin.js?v=4"></script>
+</body>
+</html>
