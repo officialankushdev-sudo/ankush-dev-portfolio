@@ -354,14 +354,21 @@ async function media(request,env,ctx) {
   const project=items.find(p=>!p.hidden&&(uses(p.url)||(type==='jpg'&&uses(p.poster))));
   if(!project) return local; // Never fetch files that are not in the portfolio.
   const key=new URL(uses(project.url)?project.url:project.poster).searchParams.get('resourcekey');
-  const source=(type==='jpg'?'https://drive.google.com/thumbnail?sz=w1200&id=':'https://drive.usercontent.google.com/download?export=download&confirm=t&id=')+id+(key?'&resourcekey='+encodeURIComponent(key):'');
-  const range=request.headers.get('Range');
-  const res=await fetch(source,{method:request.method,headers:type==='mp4'&&range?{Range:range}:{}});
-  const kind=res.headers.get('Content-Type')||'';
-  if(![200,206,416].includes(res.status)||(res.status!==416&&!(type==='jpg'?/^image\/(jpeg|png|webp)/:/^video\/(mp4|webm|quicktime)/).test(kind))) {
-    await res.body?.cancel();
-    ctx.waitUntil(report(env,'Drive file',new Error('Drive returned '+res.status+' '+kind.split(';')[0]+' for "'+project.title+'"')));
-    return new Response('Not found',{status:404,headers});
+  const query='id='+id+(key?'&resourcekey='+encodeURIComponent(key):'');
+  const sources=type==='jpg'?['https://drive.google.com/thumbnail?sz=w1200&','https://lh3.googleusercontent.com/d/'+id+'=w1200?']
+    :['https://drive.usercontent.google.com/download?export=download&confirm=t&','https://drive.google.com/uc?export=download&confirm=t&'];
+  const range=request.headers.get('Range'),answers=[];
+  let res,kind;
+  for(const source of sources) {
+    const r=await fetch(source+query,{method:request.method,headers:type==='mp4'&&range?{Range:range}:{}});
+    kind=r.headers.get('Content-Type')||'';
+    if(r.status===416||([200,206].includes(r.status)&&(type==='jpg'?/^image\/(jpeg|png|webp)/:/^video\/(mp4|webm|quicktime)/).test(kind))) {res=r;break}
+    answers.push(r.status+' '+kind.split(';')[0]);
+    await r.body?.cancel();
+  }
+  if(!res) {
+    ctx.waitUntil(report(env,'Drive file',new Error('Drive returned '+answers.join(', then ')+' for "'+project.title+'"')));
+    return new Response('Not found',{status:404,headers:{...headers,'X-Drive-Answer':answers.join(', ')}});
   }
   const out=new Headers({'Content-Type':kind,'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"});
   for(const name of ['Content-Length','Content-Range','Accept-Ranges']) if(res.headers.has(name)) out.set(name,res.headers.get(name));
