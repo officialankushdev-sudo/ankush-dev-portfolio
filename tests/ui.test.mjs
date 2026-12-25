@@ -116,3 +116,9 @@ run('phone: Drive videos use one mute button, keep the sound choice and stop on 
   await show(first);await plays(page,'1 muted');
   await show('#enquiry');await plays(page,'');
 });
+run('the editor fits small phones',{viewport:{width:320,height:700},hasTouch:true,isMobile:true},async({open})=>{
+  const page=await open('/Ankush');
+  await page.fill('#username','ankush');await page.fill('#key',KEY);await page.click('#login button');await page.waitForSelector('#panel:visible');
+  // A page that is too wide also widens innerWidth, so compare with the real screen.
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
