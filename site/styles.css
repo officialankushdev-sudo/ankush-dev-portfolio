@@ -113,8 +113,7 @@ section{padding-block:clamp(64px,8vw,112px)}
 .services{display:grid;gap:0 40px}
 .service{border-top:2px solid var(--ink);padding:22px 0 36px}
 .service p,.flow p{color:var(--dim);margin-top:8px}
-@media(min-width:40rem){.services{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:68rem){.services{grid-template-columns:repeat(4,minmax(0,1fr))}.service{padding-bottom:0}}
+@media(min-width:40rem){.services{grid-template-columns:repeat(2,minmax(0,1fr))}.service{padding-bottom:0}.service h3{font-size:1.5rem}.service p{max-width:34em}}
 
 /* Process */
 .flow{display:grid;gap:24px;padding-block:36px;border-top:1px solid #ced4c4}

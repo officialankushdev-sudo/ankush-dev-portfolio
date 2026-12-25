@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id);
-const originalHero={"headline": "Your ad has 3 seconds.", "accent": "I make them count.", "subtext": "I’m Ankush Dev. I create ads that stop the scroll, build landing pages that capture interest, and automate the follow-up.", "mobile": "I help brands stop the skip with content strategy and digital marketing — then capture the interest with landing pages and automation that follows up instantly, so attention turns into enquiries, not just views."};
+const originalHero={"headline": "Your ad has 3 seconds.", "accent": "I make them count.", "subtext": "I’m Ankush Dev. I create ads that stop the scroll and content that turns attention into enquiries.", "mobile": "I help brands stop the skip with content strategy and digital marketing, so attention turns into enquiries, not just views."};
 let savedHero=originalHero;
 const heroKeys=['headline','accent','subtext','mobile'];
 function sampleHero(){
