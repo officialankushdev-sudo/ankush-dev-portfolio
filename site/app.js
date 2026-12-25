@@ -73,11 +73,15 @@
   }
   const clips=[];
   let active=null,pending=false;
+  // With a mouse: hovering plays a clip, and one sound setting covers every clip.
+  // On touch: the most visible clip plays muted and each has its own sound button.
+  const mouse=matchMedia('(hover:hover) and (pointer:fine)');
+  let hovered=null,soundOn=false;
   const speaker='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>';
   function icon(item) {
-    const {v,b}=item;
-    b.innerHTML=speaker+(v.muted?'<path d="m16 10 5 5m0-5-5 5"/>':'<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>')+'</svg><span>'+(v.muted?'Play sound':'Mute')+'</span>';
-    b.setAttribute('aria-label',v.muted?'Play sound from the beginning':'Mute');
+    const {v,b}=item, on=mouse.matches?soundOn&&!item.blocked:!v.muted;
+    b.innerHTML=speaker+(!on?'<path d="m16 10 5 5m0-5-5 5"/>':'<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>')+'</svg><span>'+(on?'Mute':'Play sound')+'</span>';
+    b.setAttribute('aria-label',on?'Mute':'Play sound from the beginning');
   }
   function stopClip(item){
     if(!item)return;
@@ -93,13 +97,40 @@
     v.muted=!sound;
     if(v.readyState || sound) v.currentTime=0;
     icon(item);
-    v.play().catch(()=>{
+    v.play().catch(e=>{
       if(active!==item || !v.paused)return;
-      v.muted=true;icon(item);
+      const refused=sound && e.name==='NotAllowedError';
+      v.muted=true;item.blocked=refused;icon(item);
+      if(refused)v.play().catch(()=>{}); // The browser refused sound, so play silently.
     });
+  }
+  function setSound(item,on){
+    soundOn=on;
+    clips.forEach(t=>{t.blocked=false});
+    if(on){hovered=item;startClip(item,true)}
+    else if(active)active.v.muted=true;
+    clips.forEach(icon);
+  }
+  function chooseHovered(){
+    let best=null;
+    if(!document.hidden){
+      if(hovered && clips.includes(hovered) && hovered.wrap.getClientRects().length)best=hovered;
+      else {
+        // The hero film keeps playing silently while nothing is hovered.
+        best=clips.find(t=>feature.contains(t.wrap))||null;
+        const r=best?.wrap.getBoundingClientRect();
+        if(r && Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<r.height*.35)best=null;
+      }
+    }
+    const sound=best===hovered && soundOn && !best?.blocked;
+    if(best!==active){
+      if(best)startClip(best,sound);
+      else {stopClip(active);active=null}
+    } else if(best)best.v.muted=!sound;
   }
   function chooseClip(){
     pending=false;
+    if(mouse.matches){chooseHovered();return}
     let best=null,score=0;
     if(!document.hidden) for(const item of clips){
       const r=item.wrap.getBoundingClientRect();
@@ -119,6 +150,7 @@
   const observer=new IntersectionObserver(scheduleClip,{threshold:[0,.25,.35,.5,.75,1]});
   addEventListener('scroll',scheduleClip,{passive:true});
   addEventListener('resize',scheduleClip);
+  mouse.addEventListener('change',()=>{hovered=null;soundOn=false;stopClip(active);active=null;clips.forEach(icon);scheduleClip()});
   document.addEventListener('visibilitychange',chooseClip);
   addEventListener('pagehide',()=>{stopClip(active);active=null});
   addEventListener('pageshow',scheduleClip);
@@ -129,7 +161,17 @@
     v.disablePictureInPicture=true;v.disableRemotePlayback=true;
     v.replaceWith(wrap);wrap.append(v,b);
     const item={v,wrap,b};clips.push(item);icon(item);
+    const hover=on=>{
+      if(!mouse.matches)return;
+      if(on)hovered=item;else if(hovered===item)hovered=null;
+      scheduleClip();
+    };
+    wrap.onpointerenter=()=>hover(true);
+    wrap.onpointerleave=()=>hover(false);
+    b.onfocus=()=>{if(b.matches(':focus-visible'))hover(true)};
+    b.onblur=()=>{if(!wrap.matches(':hover'))hover(false)};
     b.onclick=()=>{
+      if(mouse.matches){setSound(item,!soundOn||!!item.blocked);return}
       if(v.muted||v.paused)startClip(item,true);
       else {v.muted=true;icon(item)}
     };

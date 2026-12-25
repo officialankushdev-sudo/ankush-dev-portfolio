@@ -2,7 +2,7 @@
 
 Version 1.0.0 of Ankush Dev’s responsive portfolio for Cloudflare Pages.
 
-The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. The other 15 original cards use temporary artwork until their files or links are supplied. Original filenames are in site/_worker.js. The temporary preview’s expiry and private access configuration are excluded.
+The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. With a mouse, other videos play on hover, and turning sound on for one turns it on for all until it is switched off. On touch screens the most visible video plays muted. The other 15 original cards use temporary artwork until their files or links are supplied. Original filenames are in site/_worker.js. The temporary preview’s expiry and private access configuration are excluded.
 
 ## Deployment
 
