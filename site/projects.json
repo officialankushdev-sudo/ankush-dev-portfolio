@@ -1,0 +1,162 @@
+[
+  {
+    "id": "base-1",
+    "url": "assets/ai-advertising-paradox.mp4",
+    "poster": "assets/poster-ai-advertising-paradox.jpg",
+    "title": "The AI Advertising Paradox",
+    "tag": "AI AD FILM · 60 SEC",
+    "description": "A vertical concept film on what AI does to advertising — recreate the ad, or enable something new?",
+    "kind": "video",
+    "cover": "The AI\nad paradox"
+  },
+  {
+    "id": "base-2",
+    "url": "assets/video-261222.mp4",
+    "poster": "assets/poster-video-261222.jpg",
+    "title": "“Uh, Santa? We've Got a Problem”",
+    "tag": "AI CARTOON STORY · 25 SEC",
+    "description": "A character-driven cartoon short — story, expressions and subtitles built for vertical viewing.",
+    "kind": "video",
+    "cover": "Uh,\nSanta?"
+  },
+  {
+    "id": "base-3",
+    "url": "assets/Cover_Instagram_Post_4x5.jpg",
+    "poster": "",
+    "title": "Your Ad Has 3 Seconds",
+    "tag": "INSTAGRAM COVER · 4:5",
+    "description": "Cover creative for a post on hook rules — the first three seconds decide if anyone stays.",
+    "kind": "image",
+    "cover": "Your ad\nhas 3\nseconds"
+  },
+  {
+    "id": "base-4",
+    "url": "assets/Thumbnail_Your_Ad_Has_3_Seconds.jpg",
+    "poster": "",
+    "title": "Your Ad Has 3 Seconds — v2",
+    "tag": "THUMBNAIL · 9:16",
+    "description": "Bold-number thumbnail concept designed to stop the thumb mid-scroll.",
+    "kind": "image",
+    "cover": "3 seconds."
+  },
+  {
+    "id": "base-5",
+    "url": "assets/3danimation.mp4",
+    "poster": "assets/poster-3danimation.jpg",
+    "title": "Gear Mein Kyun?",
+    "tag": "3D HINGLISH EXPLAINER · 31 SEC",
+    "description": "A 3D-animated Hinglish explainer — everyday questions turned into watchable short-form content.",
+    "kind": "video",
+    "cover": "Gear mein\nkyun?"
+  },
+  {
+    "id": "base-6",
+    "url": "assets/Thumbnail_Concept_2.jpg",
+    "poster": "",
+    "title": "Stop The Skip",
+    "tag": "THUMBNAIL CONCEPT",
+    "description": "Thumbnail built around the skip button itself — make the viewer choose to stay.",
+    "kind": "image",
+    "cover": "Stop the\nskip"
+  },
+  {
+    "id": "base-7",
+    "url": "assets/Thumbnail_Concept_3.jpg",
+    "poster": "",
+    "title": "3 Seconds To Hook Them",
+    "tag": "THUMBNAIL CONCEPT",
+    "description": "High-contrast red creative where one giant number carries the whole hook.",
+    "kind": "image",
+    "cover": "3 seconds\nto hook\nthem"
+  },
+  {
+    "id": "base-8",
+    "url": "assets/design-5.jpg",
+    "poster": "",
+    "title": "The Real Value Of AI",
+    "tag": "EDITORIAL CREATIVE",
+    "description": "Newspaper-style post comparing two brands, one technology — recreate vs enable.",
+    "kind": "image",
+    "cover": "The real\nvalue of AI"
+  },
+  {
+    "id": "base-9",
+    "url": "assets/design-2.jpg",
+    "poster": "",
+    "title": "Same AI, Different Value",
+    "tag": "SOCIAL POST DESIGN",
+    "description": "Split-frame creative on using the same AI tools to create very different value.",
+    "kind": "image",
+    "cover": "Same AI.\nDifferent\nvalue."
+  },
+  {
+    "id": "base-10",
+    "url": "assets/untitled-dec08.mp4",
+    "poster": "assets/poster-untitled-dec08.jpg",
+    "title": "Three Seconds",
+    "tag": "HOOK FILM · 31 SEC",
+    "description": "A minimal, typography-led film about the three seconds every ad gets.",
+    "kind": "video",
+    "cover": "Three\nseconds"
+  },
+  {
+    "id": "base-11",
+    "url": "assets/design-3.jpg",
+    "poster": "",
+    "title": "Forgot Santa?",
+    "tag": "AI POSTER DESIGN",
+    "description": "Cinematic character poster from the Santa cartoon series.",
+    "kind": "image",
+    "cover": "Forgot\nSanta?"
+  },
+  {
+    "id": "base-12",
+    "url": "assets/design-4.jpg",
+    "poster": "",
+    "title": "No Letters?",
+    "tag": "CARTOON POSTER",
+    "description": "Expressive cartoon poster — the hook is the question on the characters' faces.",
+    "kind": "image",
+    "cover": "No letters?"
+  },
+  {
+    "id": "base-13",
+    "url": "assets/design-1.jpg",
+    "poster": "",
+    "title": "Santa & The Empty Mailbox",
+    "tag": "AI CHARACTER DESIGN",
+    "description": "Character and scene design for the Santa story world.",
+    "kind": "image",
+    "cover": "The empty\nmailbox"
+  },
+  {
+    "id": "base-14",
+    "url": "assets/generated-video-dec13.mp4",
+    "poster": "assets/poster-generated-video-dec13.jpg",
+    "title": "Product Film Concept",
+    "tag": "AI PRODUCT VIDEO · 10 SEC",
+    "description": "A dark, cinematic product shot concept generated and graded for an ad feel.",
+    "kind": "video",
+    "cover": "Product\nfilm"
+  },
+  {
+    "id": "base-15",
+    "url": "assets/translate.mp4",
+    "poster": "assets/poster-translate.jpg",
+    "title": "Voice Translation Demo",
+    "tag": "AI WORKFLOW VIDEO · 24 SEC",
+    "description": "“Let's send the final proposal” — spoken words turned into translated output.",
+    "kind": "video",
+    "cover": "Voice\ntranslation"
+  },
+  {
+    "id": "base-16",
+    "url": "assets/ai_chip_motion.mp4",
+    "poster": "assets/poster-ai_chip_motion.jpg",
+    "title": "AI Chip Motion Graphic",
+    "tag": "MOTION GRAPHIC · 5 SEC",
+    "description": "Clean product-style motion graphic with sound, made for intros and ads.",
+    "kind": "video",
+    "cover": "AI chip"
+  }
+]

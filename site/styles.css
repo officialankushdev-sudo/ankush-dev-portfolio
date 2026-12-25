@@ -148,6 +148,18 @@ details p{color:var(--dim);max-width:44rem;padding-bottom:24px}
 .contact{background:var(--accent);color:var(--ink)}
 .contact h2{font-size:clamp(2.4rem,6vw,4.5rem);font-weight:800;letter-spacing:-.045em}
 .contact p{max-width:36em;font-size:1.15rem;margin-top:18px}
+.contact-grid{display:grid;gap:44px;align-items:center}
+#enquiry{background:#fff;border-radius:20px;padding:clamp(22px,3vw,36px)}
+#enquiry label{display:block;font-weight:650;font-size:1rem;margin-bottom:6px}
+#enquiry input,#enquiry textarea{display:block;width:100%;font:inherit;font-size:1rem;color:inherit;background:#fff;border:1px solid #8b937f;border-radius:10px;padding:12px 14px;margin-bottom:18px}
+#enquiry textarea{resize:vertical}
+#enquiry button{width:100%}
+#enquiry button:disabled{opacity:.6;cursor:wait}
+#enquiry .trap{position:absolute;left:-9999px}
+#enquiryStatus{font-size:1rem;font-weight:650;margin-top:14px}
+#enquiryStatus:empty{display:none}
+#enquiryStatus.bad{color:#a32914}
+@media(min-width:62rem){.contact-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:72px}}
 footer{background:var(--ink);color:var(--on-ink-dim);font-size:.95rem}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px;padding-block:36px}
 footer strong{color:var(--on-ink)}

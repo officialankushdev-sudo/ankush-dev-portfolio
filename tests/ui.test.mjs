@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {start,KEY,until} from './server.mjs';
+const desktop={viewport:{width:1440,height:900}},phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true};
+// Stand-in films are only for playback tests: this HTTP/1 server gives the browser six connections, and films use them all.
+const run=(name,view,body,films=false)=>test(name,async()=>{
+  const s=await start({films}),browser=await chromium.launch(),problems=[];
+  const open=async(path='/')=>{
+    const page=await (await browser.newContext(view)).newPage();
+    page.on('pageerror',e=>problems.push(e.message));
+    page.on('console',m=>{if(/Content Security Policy/i.test(m.text()))problems.push(m.text())});
+    page.on('dialog',d=>d.accept());
+    const loaded=page.waitForResponse(r=>r.url().endsWith('/api/projects'),{timeout:8000}).catch(()=>{});
+    await page.goto(s.url+path);if(path==='/')await loaded;
+    return page;
+  };
+  try{await body({...s,open});assert.deepEqual(problems,[])}finally{await browser.close();await s.stop()}
+});
+const playing=page=>page.evaluate(()=>[...document.querySelectorAll('video')].map((v,i)=>v.paused?'':i+(v.muted?' muted':' sound')).filter(Boolean).join());
+const plays=(page,want)=>until(async()=>await playing(page)===want).catch(async()=>assert.equal(await playing(page),want));
+const labels=page=>page.evaluate(()=>[...new Set([...document.querySelectorAll('.clip-sound span')].map(n=>n.textContent))].join());
+const perRow=page=>page.evaluate(()=>{const t=[...document.querySelectorAll('.grid .card:not([hidden])')].map(c=>c.getBoundingClientRect().top);return t.filter(x=>x===t[0]).length});
+
+run('desktop: hover plays, and one sound setting covers every video',desktop,async({open})=>{
+  const page=await open();await plays(page,'0 muted');assert.equal(await perRow(page),2);
+  await page.click('[data-group=video]');
+  const clip=n=>page.locator('.grid .card:not([hidden]) .clip-frame').nth(n);
+  const hover=async n=>{await clip(n).scrollIntoViewIfNeeded();await clip(n).hover({position:{x:60,y:200}})};
+  await hover(0);await plays(page,'1 muted');
+  await hover(1);await plays(page,'2 muted');
+  await clip(1).locator('button').click();await plays(page,'2 sound');assert.equal(await labels(page),'Mute');
+  await hover(0);await plays(page,'1 sound');
+  await clip(0).locator('button').click();await plays(page,'1 muted');assert.equal(await labels(page),'Play sound');
+  await hover(1);await plays(page,'2 muted');
+},true);
+run('phone: one project per row, menu, muted playback and no sideways scroll',phone,async({open})=>{
+  const page=await open();assert.equal(await perRow(page),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.tap('#navToggle');assert.ok(await page.isVisible('#navPanel'));await page.keyboard.press('Escape');
+  await page.evaluate(()=>document.querySelector('.grid .clip-frame').scrollIntoView({block:'center',behavior:'instant'}));
+  await plays(page,'1 muted');
+},true);
+run('show all and filters',desktop,async({open})=>{
+  const page=await open();const count=()=>page.locator('.grid .card:visible').count();
+  assert.equal(await count(),6);await page.click('#showAll');assert.equal(await count(),15);
+  await page.click('[data-group=video]');assert.equal(await count(),6);
+},true);
+run('a visitor enquiry reaches the editor, and order changes reach the site',desktop,async({open})=>{
+  const page=await open();
+  await page.fill('#enquiryName','<b>Asha</b>');await page.fill('#enquiryEmail','asha@example.com');await page.fill('#enquiryMessage','I sell tea.');
+  await page.click('#enquiry button');await page.getByText('your enquiry has been sent').waitFor();
+  assert.equal(await page.inputValue('#enquiryMessage'),'');
+  const admin=await open('/Ankush');
+  await admin.fill('#username','ankush');await admin.fill('#key',KEY);await admin.click('#login button');
+  await admin.waitForSelector('#inbox:visible');
+  assert.match(await admin.innerText('#enquiries'),/<b>Asha<\/b>/);assert.ok(await admin.isVisible('#alertHelp'));
+  const up=()=>admin.getByRole('button',{name:'Move Your Ad Has 3 Seconds up',exact:true});
+  await up().click();assert.ok(await up().isDisabled());
+  await admin.getByRole('button',{name:/Delete enquiry/}).click();await admin.getByText('Enquiry deleted.').waitFor();
+  assert.ok(await admin.isVisible('#saveOrder'),'unsaved order is kept');
+  await admin.click('#saveOrder');await admin.getByText('Saved. Your site').waitFor();assert.ok(!await admin.isVisible('#saveOrder'));
+  const after=await open();
+  assert.equal(await after.locator('.grid .card h3').first().textContent(),'Your Ad Has 3 Seconds');
+  assert.equal(await after.locator('#feature h3').textContent(),'The AI Advertising Paradox');
+});
+run('hiding the top film widens the hero',desktop,async({open,session})=>{
+  const admin=await session();await admin('PUT',{id:'base-1',url:'assets/ai-advertising-paradox.mp4',title:'x',hidden:true});
+  const page=await open();await page.locator('.hero-grid.solo').waitFor();assert.equal(await page.locator('#feature').count(),0);
+});

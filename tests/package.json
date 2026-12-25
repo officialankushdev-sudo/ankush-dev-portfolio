@@ -1,0 +1,7 @@
+{
+  "name": "ankush-portfolio-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test --test-timeout=45000 --test-force-exit" },
+  "devDependencies": { "miniflare": "5.20261217.1", "playwright": "1.63.0" }
+}

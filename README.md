@@ -2,24 +2,42 @@
 
 Version 1.0.0 of Ankush Dev’s responsive portfolio for Cloudflare Pages.
 
-The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. With a mouse, other videos play on hover, and turning sound on for one turns it on for all until it is switched off. On touch screens the most visible video plays muted. The other 15 original cards use temporary artwork until their files or links are supplied. Original filenames are in site/_worker.js. The temporary preview’s expiry and private access configuration are excluded.
+The first film, The AI Advertising Paradox, is included as a web-optimized MP4. It starts muted when visible, plays in the hero, restarts with sound from its Play sound button and stops when scrolled away. With a mouse, other videos play on hover, and turning sound on for one turns it on for all until it is switched off. On touch screens the most visible video plays muted. The other 15 original cards use temporary artwork until their files or links are supplied. Every original project is listed once, in site/projects.json. The temporary preview’s expiry and private access configuration are excluded.
 
 ## Deployment
 
 1. In Cloudflare Pages, connect this GitHub repository and choose main for production. Use no framework, leave the build command empty and set the output directory to site.
 2. Create a D1 database and bind it to the Pages project under the name DB.
 3. Generate a random key of 32 to 256 letters, digits, underscores or dashes. Store it as an encrypted Pages secret named ADMIN_KEY. Keep the value out of Git.
-4. Redeploy after configuring both settings. Open /Ankush and sign in with ADMIN_USERNAME (default `ankush`) and ADMIN_KEY as the password. The first sign-in initializes the table. Preview deployments should have separate credentials and storage.
+4. Redeploy after configuring both settings. Open /Ankush and sign in with ADMIN_USERNAME (default `ankush`) and ADMIN_KEY as the password. The tables are created automatically, including when updating from an earlier version. Preview deployments should have separate credentials and storage.
+
+## Enquiry alerts
+
+The contact form saves each enquiry in D1 and lists it in the editor. To get an email as well:
+
+1. Create a free account at resend.com with the address that should receive alerts, then create an API key.
+2. In the Pages project settings, add the key as an encrypted secret named RESEND_API_KEY, and add a variable named ALERT_EMAIL with that same address.
+3. Redeploy, send yourself a test enquiry and check spam too.
+
+Resend's test sender only delivers to your own account address. To alert another address, verify a domain in Resend and set ALERT_FROM, for example `Portfolio <hello@yourdomain.com>`. If an alert fails, the enquiry is still saved and the failure appears under Recent errors in the editor.
+
+Each address can send five enquiries an hour. Enquiries contain personal details, so delete them in the editor when they are no longer needed.
 
 ## Editor security
 
-The editor uses a random in-memory session for up to 30 minutes. Sign out to revoke it. D1 limits sign-in to five attempts per address and 25 total per 15-minute window. A successful login clears the address counter. Keep D1 separate between deployments. If rotating credentials after suspected exposure, clear login_sessions in D1 too. Keep HTTPS enabled.
+The editor uses a random in-memory session for up to 30 minutes. Sign out to revoke it. D1 limits sign-in to five attempts per address per 15 minutes, counting an IPv6 /64 network as one address. A successful login clears the counter. There is no shared limit, because strangers could use it to lock the owner out. Protection against guessing from many addresses therefore depends on ADMIN_KEY being randomly generated, so never use a word or phrase. Keep D1 separate between deployments. If rotating credentials after suspected exposure, clear login_sessions in D1 too. Keep HTTPS enabled.
 
 The homepage is split into index.html, styles.css and app.js. The content security policy in site/_headers only allows scripts served from the site itself, so keep scripts out of the HTML. Test video playback and login on the deployed domain.
 
 ## Managing work
 
 Use Edit to replace a card or paste an HTTPS URL to add a project. Automatic detection supports direct videos, images, Google Drive file previews, YouTube and standard Vimeo links. External players manage their own controls. Use direct MP4 files for muted autoplay and the sound button. Instagram and generic links open separately.
+
+Use the arrows in the project list to set the order, then Save order. Projects added later go first until you move them. The first film keeps its place at the top of the page.
+
+Visitors get a copy of the project list cached for up to 60 seconds, so a change can take a minute to appear everywhere. The last 50 server errors are kept in D1, and the editor shows the latest 20.
+
+To change an original project in the source, edit site/projects.json and run `node scripts/build-page.mjs`, which updates the cards in index.html.
 
 Admin edits live in D1. They do not change the source files. The HTML includes the original cards as a fallback if the API is unavailable. Hiding a card does not make its assets private.
 
@@ -33,6 +51,17 @@ npx wrangler pages dev site --d1 DB
 ```
 
 Use the local URL printed by Wrangler. Test sign-in, add a project, refresh the homepage, then remove the test project. Check the first film on phone and desktop.
+
+## Tests
+
+```sh
+cd tests
+npm ci
+npx playwright install chromium
+npm test
+```
+
+They run the real Worker with a temporary database and never send email. GitHub runs them on every push to main. A failed run does not stop Cloudflare from deploying.
 
 Keep the repository private unless you are ready to share the source and included media. Deployment visibility is controlled separately by Cloudflare.
 

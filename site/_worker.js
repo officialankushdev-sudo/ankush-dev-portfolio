@@ -1,170 +1,20 @@
 // Cloudflare Pages advanced mode. Bind DB to D1, and set ADMIN_USERNAME (default ankush) and encrypted ADMIN_KEY (password).
-const originals = [
-  {
-    "id": "base-1",
-    "url": "assets/ai-advertising-paradox.mp4",
-    "poster": "assets/poster-ai-advertising-paradox.jpg",
-    "title": "The AI Advertising Paradox",
-    "tag": "AI AD FILM · 60 SEC",
-    "description": "A vertical concept film on what AI does to advertising — recreate the ad, or enable something new?",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-2",
-    "url": "assets/video-261222.mp4",
-    "poster": "assets/poster-video-261222.jpg",
-    "title": "“Uh, Santa? We've Got a Problem”",
-    "tag": "AI CARTOON STORY · 25 SEC",
-    "description": "A character-driven cartoon short — story, expressions and subtitles built for vertical viewing.",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-3",
-    "url": "assets/Cover_Instagram_Post_4x5.jpg",
-    "poster": "",
-    "title": "Your Ad Has 3 Seconds",
-    "tag": "INSTAGRAM COVER · 4:5",
-    "description": "Cover creative for a post on hook rules — the first three seconds decide if anyone stays.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-4",
-    "url": "assets/Thumbnail_Your_Ad_Has_3_Seconds.jpg",
-    "poster": "",
-    "title": "Your Ad Has 3 Seconds — v2",
-    "tag": "THUMBNAIL · 9:16",
-    "description": "Bold-number thumbnail concept designed to stop the thumb mid-scroll.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-5",
-    "url": "assets/3danimation.mp4",
-    "poster": "assets/poster-3danimation.jpg",
-    "title": "Gear Mein Kyun?",
-    "tag": "3D HINGLISH EXPLAINER · 31 SEC",
-    "description": "A 3D-animated Hinglish explainer — everyday questions turned into watchable short-form content.",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-6",
-    "url": "assets/Thumbnail_Concept_2.jpg",
-    "poster": "",
-    "title": "Stop The Skip",
-    "tag": "THUMBNAIL CONCEPT",
-    "description": "Thumbnail built around the skip button itself — make the viewer choose to stay.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-7",
-    "url": "assets/Thumbnail_Concept_3.jpg",
-    "poster": "",
-    "title": "3 Seconds To Hook Them",
-    "tag": "THUMBNAIL CONCEPT",
-    "description": "High-contrast red creative where one giant number carries the whole hook.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-8",
-    "url": "assets/design-5.jpg",
-    "poster": "",
-    "title": "The Real Value Of AI",
-    "tag": "EDITORIAL CREATIVE",
-    "description": "Newspaper-style post comparing two brands, one technology — recreate vs enable.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-9",
-    "url": "assets/design-2.jpg",
-    "poster": "",
-    "title": "Same AI, Different Value",
-    "tag": "SOCIAL POST DESIGN",
-    "description": "Split-frame creative on using the same AI tools to create very different value.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-10",
-    "url": "assets/untitled-dec08.mp4",
-    "poster": "assets/poster-untitled-dec08.jpg",
-    "title": "Three Seconds",
-    "tag": "HOOK FILM · 31 SEC",
-    "description": "A minimal, typography-led film about the three seconds every ad gets.",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-11",
-    "url": "assets/design-3.jpg",
-    "poster": "",
-    "title": "Forgot Santa?",
-    "tag": "AI POSTER DESIGN",
-    "description": "Cinematic character poster from the Santa cartoon series.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-12",
-    "url": "assets/design-4.jpg",
-    "poster": "",
-    "title": "No Letters?",
-    "tag": "CARTOON POSTER",
-    "description": "Expressive cartoon poster — the hook is the question on the characters' faces.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-13",
-    "url": "assets/design-1.jpg",
-    "poster": "",
-    "title": "Santa & The Empty Mailbox",
-    "tag": "AI CHARACTER DESIGN",
-    "description": "Character and scene design for the Santa story world.",
-    "kind": "image",
-    "original": true
-  },
-  {
-    "id": "base-14",
-    "url": "assets/generated-video-dec13.mp4",
-    "poster": "assets/poster-generated-video-dec13.jpg",
-    "title": "Product Film Concept",
-    "tag": "AI PRODUCT VIDEO · 10 SEC",
-    "description": "A dark, cinematic product shot concept generated and graded for an ad feel.",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-15",
-    "url": "assets/translate.mp4",
-    "poster": "assets/poster-translate.jpg",
-    "title": "Voice Translation Demo",
-    "tag": "AI WORKFLOW VIDEO · 24 SEC",
-    "description": "“Let's send the final proposal” — spoken words turned into translated output.",
-    "kind": "video",
-    "original": true
-  },
-  {
-    "id": "base-16",
-    "url": "assets/ai_chip_motion.mp4",
-    "poster": "assets/poster-ai_chip_motion.jpg",
-    "title": "AI Chip Motion Graphic",
-    "tag": "MOTION GRAPHIC · 5 SEC",
-    "description": "Clean product-style motion graphic with sound, made for intros and ads.",
-    "kind": "video",
-    "original": true
+// Optional enquiry alerts: encrypted RESEND_API_KEY, plus ALERT_EMAIL (and ALERT_FROM once a domain is verified).
+// The original projects live in projects.json, the single source for this file and the homepage.
+let originals;
+async function loadOriginals(request,env) {
+  if(!originals) {
+    const res=await env.ASSETS.fetch(new Request(new URL('/projects.json',request.url)));
+    if(!res.ok) throw new Error('projects.json returned '+res.status);
+    originals=(await res.json()).map(p=>({...p,original:true}));
   }
-];
+  return originals;
+}
 const headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()", "Strict-Transport-Security": "max-age=31536000", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const error=(message,status=400)=>json({error:message},status);
-const validID=/^(base-([1-9]|1[0-6])|[0-9a-f-]{36})$/;
+const uuid=/^[0-9a-f-]{36}$/;
+const validID=id=>typeof id==='string'&&(uuid.test(id)||originals.some(p=>p.id===id));
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
 function address(raw) {
   if(!raw || raw.length>2048) return '';
@@ -219,18 +69,39 @@ async function allowed(request,env){
   const expected=[env.ADMIN_USERNAME||'ankush',env.ADMIN_KEY];
   return crypto.subtle.timingSafeEqual(await digestText(JSON.stringify(pair)),await digestText(JSON.stringify(expected)));
 }
-const table='CREATE TABLE IF NOT EXISTS portfolio_v1 (id TEXT PRIMARY KEY, content TEXT NOT NULL, media TEXT UNIQUE NOT NULL)';
-const heroTable='CREATE TABLE IF NOT EXISTS portfolio_hero (id INTEGER PRIMARY KEY, content TEXT NOT NULL)';
-async function readHero(db){
+const schema=[
+  'CREATE TABLE IF NOT EXISTS portfolio_v1 (id TEXT PRIMARY KEY, content TEXT NOT NULL, media TEXT UNIQUE NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS portfolio_hero (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS portfolio_order (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS login_limits(bucket TEXT PRIMARY KEY,until_ms INTEGER,hits INTEGER)',
+  'CREATE TABLE IF NOT EXISTS login_sessions(token_hash TEXT PRIMARY KEY,until_ms INTEGER)',
+  'CREATE TABLE IF NOT EXISTS enquiries(id TEXT PRIMARY KEY,created_ms INTEGER NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,message TEXT NOT NULL,alerted INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS error_log(id INTEGER PRIMARY KEY AUTOINCREMENT,created_ms INTEGER NOT NULL,place TEXT NOT NULL,message TEXT NOT NULL)'
+];
+let ready;
+const prepareTables=db=>ready??=db.batch(schema.map(sql=>db.prepare(sql))).catch(e=>{ready=null;throw e});
+// Errors go to Cloudflare's live log and to a short history shown in the editor. Never pass visitor details here.
+async function report(env,place,e) {
+  const message=String(e?.message||e).slice(0,300);
+  console.error(JSON.stringify({place,message}));
   try {
-    const row=await db.prepare('SELECT content FROM portfolio_hero WHERE id=1').first();
-    return row ? JSON.parse(row.content) : null;
-  } catch(e){if(/no such table/i.test(e.message))return null;throw e}
+    await prepareTables(env.DB);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO error_log(created_ms,place,message) VALUES(?,?,?)').bind(Date.now(),place,message),
+      env.DB.prepare('DELETE FROM error_log WHERE id<=(SELECT MAX(id) FROM error_log)-50')
+    ]);
+  } catch(failed) {console.error(JSON.stringify({place:'error log',message:String(failed?.message||failed)}))}
 }
-async function list(db,admin) {
-  const hero=await readHero(db);
+async function readRow(db,name){
+  const row=await db.prepare('SELECT content FROM '+name+' WHERE id=1').first();
+  return row ? JSON.parse(row.content) : null;
+}
+const saveRow=(db,name,value)=>db.prepare('INSERT INTO '+name+'(id,content) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content').bind(JSON.stringify(value)).run();
+// Every project in display order: new projects first until the editor saves an order that includes them.
+async function readAll(db) {
+  const hero=await readRow(db,'portfolio_hero'),order=await readRow(db,'portfolio_order')||[];
   const {results}=await db.prepare('SELECT content FROM portfolio_v1 ORDER BY rowid DESC').all();
-  const items=results.map(r=>{
+  const saved=results.map(r=>{
     const p=JSON.parse(r.content);
     // Upgrade pre-embed Drive links once. Explicit external links saved later stay external.
     if(!p.driveFormat && driveFile(p.url)) {
@@ -239,49 +110,67 @@ async function list(db,admin) {
     }
     return p;
   });
-  if(!admin) return json({hero,items:items.filter(p=>!p.hidden||p.id.startsWith('base-')).map(p=>p.hidden?{id:p.id,hidden:true}:p)});
-  const effective=originals.map(p=>items.find(q=>q.id===p.id)||p);
-  return json({hero,items:[...items.filter(p=>!p.id.startsWith('base-')),...effective]});
+  const known=new Set(originals.map(p=>p.id)),rank=new Map(order.map((id,i)=>[id,i]));
+  const items=[...saved.filter(p=>!known.has(p.id)),...originals.map(p=>saved.find(q=>q.id===p.id)||p)];
+  const place=p=>rank.get(p.id)??-1;
+  return {hero,items:items.sort((a,b)=>place(a)-place(b))};
 }
-// Reserve attempts atomically before checking credentials, including concurrent requests.
-const securitySchema=[
- 'CREATE TABLE IF NOT EXISTS login_limits(bucket TEXT PRIMARY KEY,until_ms INTEGER,hits INTEGER)',
- 'CREATE TABLE IF NOT EXISTS login_sessions(token_hash TEXT PRIMARY KEY,until_ms INTEGER)'
-];
-async function throttle(request,db){
-  const now=Date.now(),until=now+900000;
-  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-  const bucket=hexBytes(await digestText(ip));
-  await db.batch([...securitySchema.map(sql=>db.prepare(sql)),
-    db.prepare('DELETE FROM login_limits WHERE until_ms<=?').bind(now),
-    db.prepare('DELETE FROM login_sessions WHERE until_ms<=?').bind(now)]);
-  for(const [id,max] of [[bucket,5],['account',25]]){
-    const row=await db.prepare('INSERT INTO login_limits VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits').bind(id,until,max).first();
-    if(!row){
-      const limit=await db.prepare('SELECT until_ms FROM login_limits WHERE bucket=?').bind(id).first();
-      const seconds=Math.max(1,Math.ceil(((limit?.until_ms||until)-now)/1000));
-      return Response.json({error:'Too many attempts. Try again in '+Math.ceil(seconds/60)+' min.'},{status:429,headers:{...headers,'Retry-After':String(seconds)}});
-    }
-  }
-  return bucket;
+async function adminData(env) {
+  const db=env.DB;
+  const enquiries=await db.prepare('SELECT * FROM enquiries ORDER BY created_ms DESC LIMIT 200').all();
+  const errors=await db.prepare('SELECT created_ms,place,message FROM error_log ORDER BY id DESC LIMIT 20').all();
+  return {...await readAll(db),enquiries:enquiries.results,errors:errors.results,alerts:!!(env.RESEND_API_KEY&&env.ALERT_EMAIL)};
 }
+// Visitors share one copy per Cloudflare location for a minute. Saving clears the editor's own location at once.
+const cacheKey=request=>new Request(new URL('/api/projects',request.url));
+async function publicList(request,env,ctx) {
+  const key=cacheKey(request);
+  const hit=await caches.default.match(key).catch(()=>null);
+  if(hit) return json(await hit.json());
+  await prepareTables(env.DB);
+  const {hero,items}=await readAll(env.DB);
+  const data={hero,items:items.filter(p=>!p.hidden)};
+  ctx.waitUntil(caches.default.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=60'}})).catch(()=>{}));
+  return json(data);
+}
+// One household or phone usually owns a whole IPv6 /64, so count it as one address.
+function network(ip) {
+  if(!ip.includes(':')||ip.includes('.')) return ip;
+  const [head,tail='']=ip.split('::').map(s=>s.split(':').filter(Boolean));
+  const gap=ip.includes('::')?Array(Math.max(0,8-head.length-tail.length)).fill('0'):[];
+  return [...head,...gap,...tail].slice(0,4).map(g=>parseInt(g,16).toString(16)).join(':');
+}
+// Count an attempt atomically before doing the work, including concurrent requests. Returns seconds to wait, or 0.
+async function limit(db,bucket,max,ms) {
+  const now=Date.now();
+  await db.prepare('DELETE FROM login_limits WHERE until_ms<=?').bind(now).run();
+  const row=await db.prepare('INSERT INTO login_limits VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits').bind(bucket,now+ms,max).first();
+  if(row) return 0;
+  const full=await db.prepare('SELECT until_ms FROM login_limits WHERE bucket=?').bind(bucket).first();
+  return Math.max(1,Math.ceil(((full?.until_ms||now+ms)-now)/1000));
+}
+const visitor=async request=>hexBytes(await digestText(network(request.headers.get('CF-Connecting-IP')||'unknown')));
+const tooMany=seconds=>Response.json({error:'Too many attempts. Try again in '+Math.ceil(seconds/60)+' min.'},{status:429,headers:{...headers,'Retry-After':String(seconds)}});
+const foreign=request=>{
+  const origin=request.headers.get('Origin');
+  return (origin&&origin!==new URL(request.url).origin)||request.headers.get('Sec-Fetch-Site')==='cross-site';
+};
 async function protect(request,env){
   const db=env.DB;
-  const origin=request.headers.get('Origin');
-  if((origin&&origin!==new URL(request.url).origin)||request.headers.get('Sec-Fetch-Site')==='cross-site')
-    return error('Invalid origin.',403);
+  if(foreign(request)) return error('Invalid origin.',403);
   if(request.method==='POST'){
     if(!request.headers.has('X-Portfolio-Login'))return error('Sign in required.',401);
-    const bucket=await throttle(request,db);
-    if(typeof bucket!=='string')return bucket;
+    // Limit each address only. A shared limit would let strangers lock the owner out, and ADMIN_KEY is too long to guess.
+    const bucket=await visitor(request);
+    const wait=await limit(db,bucket,5,900000);
+    if(wait)return tooMany(wait);
     const denied=await authenticate(request,db,env);
-    if(denied && !denied.ok)return denied;
+    if(denied)return denied;
     await db.prepare('DELETE FROM login_limits WHERE bucket=?').bind(bucket).run();
-    if(denied)return denied; // Initial setup requires a fresh sign-in.
     const token=hexBytes(crypto.getRandomValues(new Uint8Array(32)));
     const hash=hexBytes(await digestText(token));
-    await db.prepare(table).run();
-    const data=await (await list(db,true)).json();
+    const data=await adminData(env);
+    await db.prepare('DELETE FROM login_sessions WHERE until_ms<=?').bind(Date.now()).run();
     await db.prepare('INSERT INTO login_sessions VALUES(?,?)').bind(hash,Date.now()+1800000).run();
     return json({...data,token});
   }
@@ -316,22 +205,73 @@ async function authenticate(request,db,env){
   return await allowed(request,env)?null:error('Incorrect username or password.',401);
 }
 
-async function api(request,env) {
+const clearCache=request=>caches.default.delete(cacheKey(request)).catch(()=>{});
+async function saved(request,env) {await clearCache(request);return json(await adminData(env))}
+async function sendAlert(env,enquiry) {
+  if(!env.RESEND_API_KEY||!env.ALERT_EMAIL) return;
+  // Protects the email quota. The enquiry itself is already saved.
+  if(await limit(env.DB,'alerts',30,3600000)) throw new Error('Alert skipped: more than 30 in an hour');
+  const res=await fetch('https://api.resend.com/emails',{
+    method:'POST',signal:AbortSignal.timeout(10000),
+    headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':enquiry.id},
+    body:JSON.stringify({
+      from:env.ALERT_FROM||'Portfolio <onboarding@resend.dev>',to:[env.ALERT_EMAIL],reply_to:enquiry.email,
+      subject:'New enquiry from '+enquiry.name,
+      text:'Name: '+enquiry.name+'\nEmail: '+enquiry.email+'\n\n'+enquiry.message+'\n\nReply to this email to answer them.'
+    })
+  });
+  if(!res.ok) throw new Error('Email service returned '+res.status);
+  await env.DB.prepare('UPDATE enquiries SET alerted=1 WHERE id=?').bind(enquiry.id).run();
+}
+async function contact(request,env,ctx) {
+  if(request.method!=='POST') return error('Unsupported request.',405);
+  if(foreign(request)) return error('Invalid origin.',403);
+  if(!request.headers.get('Content-Type')?.startsWith('application/json')) return error('Expected JSON.',415);
+  const raw=await readPayload(request);
+  if(raw===null) return error('Your message is too long.',413);
+  let p;
+  try {p=JSON.parse(raw)} catch {}
+  if(!p||typeof p!=='object') return error('Invalid data.');
+  if(p.website) return json({ok:true}); // Hidden field that only bots fill in.
+  const text=v=>typeof v==='string'?v.trim():'';
+  const name=text(p.name).replace(/\s+/g,' '),email=text(p.email),message=text(p.message);
+  if(!name||name.length>80) return error('Please enter your name.');
+  if(email.length>160||!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)) return error('Please check your email address.');
+  if(!message||message.length>3000) return error('Please write a message of up to 3000 characters.');
+  await prepareTables(env.DB);
+  const wait=await limit(env.DB,'contact:'+await visitor(request),5,3600000);
+  if(wait) return tooMany(wait);
+  const enquiry={id:crypto.randomUUID(),name,email,message};
+  await env.DB.prepare('INSERT INTO enquiries(id,created_ms,name,email,message) VALUES(?,?,?,?,?)').bind(enquiry.id,Date.now(),name,email,message).run();
+  ctx.waitUntil(sendAlert(env,enquiry).catch(e=>report(env,'enquiry alert',e)));
+  return json({ok:true});
+}
+
+async function api(request,env,ctx) {
   const method=request.method;
-  if(!env.DB) return error('Connect a D1 database named DB, then redeploy.',503);
-  if(method==='GET') {
-    try {return await list(env.DB,false)}
-    catch(e) {if(/no such table/i.test(e.message)) return json({hero:null,items:[]}); throw e}
-  }
+  if(method==='GET') return publicList(request,env,ctx);
   if(!['POST','PUT','DELETE'].includes(method)) return error('Unsupported request.',405);
+  await prepareTables(env.DB);
   const denied=await protect(request,env);
   if(denied)return denied;
   if(!request.headers.get('Content-Type')?.startsWith('application/json')) return error('Expected JSON.',415);
   const raw=await readPayload(request);
-  if(raw===null||raw.length>12000) return error('Project details too long.',413);
+  if(raw===null) return error('Project details too long.',413);
   let p;
   try {p=JSON.parse(raw)} catch {return error('Invalid data.')}
   if(!p || typeof p!=='object') return error('Missing project.');
+  if(p.section==='order' && method==='PUT') {
+    if(!Array.isArray(p.ids)||p.ids.length>1000||!p.ids.every(validID)||new Set(p.ids).size!==p.ids.length) return error('Invalid order.');
+    await saveRow(env.DB,'portfolio_order',p.ids);
+    return saved(request,env);
+  }
+  if(p.section==='enquiry' && method==='DELETE') {
+    if(typeof p.id!=='string'||!uuid.test(p.id)) return error('Invalid ID.');
+    await env.DB.prepare('DELETE FROM enquiries WHERE id=?').bind(p.id).run();
+    return json(await adminData(env));
+  }
+  if(p.section && p.section!=='hero') return error('Unsupported request.');
+  if(raw.length>12000) return error('Project details too long.',413);
   if(p.section==='hero' && method==='PUT'){
     const hero={};
     for(const [field,max] of Object.entries({headline:100,accent:100,subtext:600,mobile:600})){
@@ -339,12 +279,12 @@ async function api(request,env) {
       hero[field]=p[field].trim();
     }
     if(!hero.headline||!hero.subtext)return error('Main text and subtext are required.');
-    await env.DB.prepare(heroTable).run();
-    await env.DB.prepare('INSERT INTO portfolio_hero(id,content) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content').bind(JSON.stringify(hero)).run();
+    await saveRow(env.DB,'portfolio_hero',hero);
+    await clearCache(request);
     return json({hero});
   }
   const id=p.id||crypto.randomUUID();
-  if(typeof id!=='string'||!validID.test(id)) return error('Invalid ID.');
+  if(!validID(id)) return error('Invalid ID.');
   if(method==='DELETE') {
     if(!p.id) return error('Missing ID.');
     await env.DB.prepare('DELETE FROM portfolio_v1 WHERE id=?').bind(id).run();
@@ -370,14 +310,21 @@ async function api(request,env) {
       throw e;
     }
   }
-  return list(env.DB,true);
+  return saved(request,env);
 }
 export default {
-  async fetch(request,env) {
+  async fetch(request,env,ctx) {
     const path=new URL(request.url).pathname;
     if(/^\/admin(?:\.html|\/|$)/i.test(path))return new Response('Not found',{status:404,headers});
-    if(path!=='/api/projects')return env.ASSETS.fetch(request);
-    try {return await api(request,env)}
-    catch {return error('Could not access the portfolio. Check your D1 binding and try again.',503)}
+    const handler={'/api/projects':api,'/api/contact':contact}[path];
+    if(!handler)return env.ASSETS.fetch(request);
+    if(!env.DB)return error('Connect a D1 database named DB, then redeploy.',503);
+    try {
+      await loadOriginals(request,env);
+      return await handler(request,env,ctx);
+    } catch(e) {
+      ctx.waitUntil(report(env,request.method+' '+path,e));
+      return error(path==='/api/contact'?'Could not send your message.':'Could not access the portfolio. Check your D1 binding and try again.',503);
+    }
   }
 };

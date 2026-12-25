@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Response} from 'miniflare';
+import {start,site,until,KEY} from './server.mjs';
+const projects=JSON.parse(readFileSync(site+'projects.json','utf8'));
+const run=(name,options,body)=>test(name,async()=>{const s=await start(options);try{await body(s)}finally{await s.stop()}});
+const enquiry={name:'Asha',email:'asha@example.com',message:'I sell tea.\nNobody watches.'};
+
+run('public list returns the originals in file order',{},async({call})=>{
+  const {status,data}=await call('GET','/api/projects');
+  assert.equal(status,200);assert.equal(data.hero,null);
+  assert.deepEqual(data.items.map(p=>p.id),projects.map(p=>p.id));
+  assert.ok(data.items.every(p=>p.original));
+  assert.equal(data.enquiries,undefined);
+});
+run('wrong passwords from many addresses never lock the owner out',{},async({login})=>{
+  for(let i=1;i<=40;i++)assert.equal((await login('wrong_password_123','203.0.113.'+i)).status,401);
+  assert.equal((await login()).status,200);
+});
+run('one address is still limited to five attempts',{},async({login})=>{
+  for(let i=0;i<5;i++)assert.equal((await login('wrong_password_123')).status,401);
+  const blocked=await login();
+  assert.equal(blocked.status,429);assert.ok(Number(blocked.headers.get('Retry-After'))>0);
+});
+run('one IPv6 network counts as one address',{},async({login})=>{
+  const ips=['2001:db8:1:2::1','2001:0db8:1:2::2','2001:db8:1:2:3:4:5:6','2001:db8:1:2:9::','2001:db8:1:2::ffff'];
+  for(const ip of ips)assert.equal((await login('wrong_password_123',ip)).status,401);
+  assert.equal((await login(KEY,'2001:db8:1:2:aaaa::1')).status,429);
+  assert.equal((await login(KEY,'2001:db8:1:3::1')).status,200);
+});
+run('changes need a session and a same-site request',{},async({call,login})=>{
+  assert.equal((await call('PUT','/api/projects',{section:'order',ids:[]})).status,401);
+  assert.equal((await call('DELETE','/api/projects',{section:'enquiry',id:crypto.randomUUID()})).status,401);
+  const {data}=await login();const auth={'X-Portfolio-Session':data.token};
+  assert.equal((await call('PUT','/api/projects',{section:'order',ids:[]},{...auth,Origin:'https://evil.example'})).status,403);
+  assert.equal((await call('DELETE','/api/projects',undefined,{...auth,'X-Sign-Out':'1'})).status,200);
+  assert.equal((await call('PUT','/api/projects',{section:'order',ids:[]},auth)).status,401);
+});
+run('projects can be added, hidden, restored and deleted',{},async({call,session})=>{
+  const admin=await session();
+  const added=await admin('PUT',{url:'https://youtu.be/dQw4w9WgXcQ',title:'New'});
+  assert.equal(added.data.items[0].title,'New');
+  assert.match(added.data.items[0].embed,/youtube-nocookie/);
+  assert.equal((await admin('PUT',{url:'https://youtu.be/dQw4w9WgXcQ'})).status,409);
+  assert.equal((await admin('PUT',{url:'http://insecure.example/a.mp4'})).status,400);
+  assert.equal((await admin('PUT',{id:'base-99',url:'https://example.com'})).status,400);
+  await admin('PUT',{...projects[1],hidden:true});
+  let ids=(await call('GET','/api/projects')).data.items.map(p=>p.id);
+  assert.ok(!ids.includes('base-2'));assert.equal(ids[0],added.data.items[0].id);
+  await admin('DELETE',{id:'base-2'});await admin('DELETE',{id:added.data.items[0].id});
+  ids=(await call('GET','/api/projects')).data.items.map(p=>p.id);
+  assert.deepEqual(ids,projects.map(p=>p.id));
+});
+run('a saved order is used, and later projects go first',{},async({call,session})=>{
+  const admin=await session();const ids=projects.map(p=>p.id).reverse();
+  assert.equal((await admin('PUT',{section:'order',ids})).status,200);
+  assert.deepEqual((await call('GET','/api/projects')).data.items.map(p=>p.id),ids);
+  const {data}=await admin('PUT',{url:'https://example.com/a.mp4',title:'Later'});
+  assert.equal(data.items[0].title,'Later');assert.deepEqual(data.items.slice(1).map(p=>p.id),ids);
+  for(const bad of [['base-1','base-1'],['nope'],'base-1',[1]])assert.equal((await admin('PUT',{section:'order',ids:bad})).status,400);
+});
+run('hero text is saved',{},async({call,session})=>{
+  const admin=await session();const hero={headline:'Hi',accent:'',subtext:'There',mobile:''};
+  assert.equal((await admin('PUT',{section:'hero',...hero})).status,200);
+  assert.deepEqual((await call('GET','/api/projects')).data.hero,hero);
+  assert.equal((await admin('PUT',{section:'hero',...hero,headline:''})).status,400);
+});
+run('the public list is cached, and saving clears it',{},async({call,db,session})=>{
+  const admin=await session();
+  await call('GET','/api/projects');await new Promise(r=>setTimeout(r,150));
+  await db.prepare('INSERT INTO portfolio_hero VALUES(1,?)').bind('{"headline":"Direct"}').run();
+  assert.equal((await call('GET','/api/projects?x=1')).data.hero,null,'served from cache');
+  await admin('PUT',{section:'order',ids:[]});
+  assert.equal((await call('GET','/api/projects')).data.hero.headline,'Direct');
+});
+run('an enquiry is saved and emailed',{bindings:{RESEND_API_KEY:'re_test',ALERT_EMAIL:'owner@example.com'}},async({call,db,emails,session})=>{
+  assert.deepEqual((await call('POST','/api/contact',enquiry)).data,{ok:true});
+  await until(async()=>(await db.prepare('SELECT alerted FROM enquiries').first()).alerted===1);
+  assert.equal(emails.length,1);
+  assert.equal(emails[0].url,'https://api.resend.com/emails');assert.equal(emails[0].auth,'Bearer re_test');
+  assert.deepEqual(emails[0].body.to,['owner@example.com']);assert.equal(emails[0].body.reply_to,enquiry.email);
+  assert.ok(emails[0].body.text.includes(enquiry.message));
+  const admin=await session();const id=(await db.prepare('SELECT id FROM enquiries').first()).id;
+  const {data}=await admin('DELETE',{section:'enquiry',id});
+  assert.deepEqual(data.enquiries,[]);assert.equal(data.alerts,true);
+});
+run('a failed alert keeps the enquiry and records the error',{bindings:{RESEND_API_KEY:'re_test',ALERT_EMAIL:'owner@example.com'},mail:()=>new Response('no',{status:500})},async({call,db,login})=>{
+  assert.equal((await call('POST','/api/contact',enquiry)).status,200);
+  await until(()=>db.prepare('SELECT 1 FROM error_log').first().catch(()=>null));
+  const {data}=await login();
+  assert.equal(data.enquiries[0].name,'Asha');assert.equal(data.enquiries[0].alerted,0);
+  assert.equal(data.errors[0].place,'enquiry alert');assert.match(data.errors[0].message,/500/);
+  assert.ok(!JSON.stringify(data.errors).includes('asha'));
+});
+run('without alert settings the enquiry is still saved',{},async({call,login,emails})=>{
+  assert.equal((await call('POST','/api/contact',enquiry)).status,200);
+  const {data}=await login();
+  assert.equal(data.enquiries.length,1);assert.equal(data.alerts,false);assert.equal(emails.length,0);assert.deepEqual(data.errors,[]);
+});
+run('bad enquiries, bots and floods are refused',{},async({call,db})=>{
+  for(const bad of [{name:''},{email:'nope'},{email:'a@b.co\nBcc: x@y.z'},{message:' '},{message:'x'.repeat(3001)},{name:5}])
+    assert.equal((await call('POST','/api/contact',{...enquiry,...bad})).status,400,JSON.stringify(bad).slice(0,60));
+  assert.equal((await call('POST','/api/contact',enquiry,{Origin:'https://evil.example'})).status,403);
+  assert.equal((await call('GET','/api/contact')).status,405);
+  assert.equal((await call('POST','/api/contact',{...enquiry,website:'spam'})).status,200);
+  for(let i=0;i<5;i++)assert.equal((await call('POST','/api/contact',enquiry)).status,200);
+  assert.equal((await call('POST','/api/contact',enquiry)).status,429);
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM enquiries').first()).n,5);
+});
+run('a database failure is recorded without exposing details',{},async({call,db,login})=>{
+  await login();
+  await db.prepare('INSERT INTO portfolio_v1 VALUES(?,?,?)').bind(crypto.randomUUID(),'not json','x').run();
+  const res=await call('GET','/api/projects');
+  assert.equal(res.status,503);assert.ok(!/JSON|token/i.test(res.data.error));
+  const row=await until(()=>db.prepare('SELECT * FROM error_log').first());
+  assert.equal(row.place,'GET /api/projects');
+});

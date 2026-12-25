@@ -57,7 +57,6 @@
     ['#c6fb42','#10120f','#a9dd25'],
     ['#2d3a22','#eef4df','#43552f']
   ];
-  const titles=['The AI\nad paradox','Uh,\nSanta?','Your ad\nhas 3\nseconds','3 seconds.','Gear mein\nkyun?','Stop the\nskip','3 seconds\nto hook\nthem','The real\nvalue of AI','Same AI.\nDifferent\nvalue.','Three\nseconds','Forgot\nSanta?','No letters?','The empty\nmailbox','Product\nfilm','Voice\ntranslation','AI chip'];
   function artwork(c,link=false) {
     const n=Number(c.dataset.id?.split('-')[1])-1, i=Number.isInteger(n)?n:3;
     const a=node('div','art'), [paper,fg,mark]=themes[i%themes.length];
@@ -67,7 +66,7 @@
       ?'<path d="M22 10v80l66-40Z"/>'
       :'<path d="M10 10h80v80H10Zm16 16v48h48V26Z" fill-rule="evenodd"/>';
     a.innerHTML='<svg viewBox="0 0 100 100" fill="currentColor">'+shape+'</svg>';
-    a.append(node('b','',titles[n]||c.querySelector('h3').textContent.slice(0,32)));
+    a.append(node('b','',c.dataset.cover||c.querySelector('h3').textContent.slice(0,32)));
     if(!link) a.append(node('small','',c.dataset.kind==='video'?'Film cover':'Design cover'));
     return a;
   }
@@ -252,13 +251,16 @@
             $('.lede .small').textContent=hero.mobile||hero.subtext;
             $('.lede .wide').textContent=hero.subtext;
           }
-          for(const c of base) {
-            const p=edits.get(c.dataset.id);
-            if(p && c.querySelector(".clip-frame")) {const i=clips.findIndex(t=>c.contains(t.wrap)); if(i>=0){const [item]=clips.splice(i,1);observer.unobserve(item.wrap);stopClip(item);if(active===item)active=null;}}
-            if(p?.hidden) c.remove();
-            else if(p) c.replaceWith(project(p));
+          // The API sends every visible project in order. Unedited originals reuse the card already on the page.
+          const cards=new Map(base.map(c=>[c.dataset.id,c])),top=feature.firstElementChild,topID=top.dataset.id;
+          const show=p=>p.original&&cards.get(p.id)||project(p);
+          const first=items.find(p=>p.id===topID),next=first&&show(first);
+          if(next!==top) {
+            const i=clips.findIndex(t=>top.contains(t.wrap));
+            if(i>=0){const [item]=clips.splice(i,1);observer.unobserve(item.wrap);if(active===item)active=null;stopClip(item)}
+            if(next)top.replaceWith(next);else top.remove();
           }
-          grid.prepend(...items.filter(p=>!p.id.startsWith('base-')&&!p.hidden).map(project));
+          grid.replaceChildren(...items.filter(p=>p.id!==topID).map(show));
         }
       }
     } catch { /* Display the original static portfolio if the API is offline. */ }
@@ -269,4 +271,20 @@
   }
   handleMedia(base[0]);
   load();
+
+  const form=$('#enquiry'), status=$('#enquiryStatus');
+  form.hidden=false;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const button=form.querySelector('button'), body=JSON.stringify(Object.fromEntries(new FormData(form)));
+    const say=(text,bad)=>{status.textContent=text;status.className=bad?'bad':''};
+    button.disabled=true;say('Sending…');
+    try {
+      const res=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(15000)});
+      const data=await res.json();
+      if(res.ok && data.ok) {form.reset();say('Thanks, your enquiry has been sent. I’ll reply by email.')}
+      else say(res.status<500&&data.error||'Could not send your message. Please email itsankushdev@gmail.com instead.',true);
+    } catch {say('Could not send your message. Please email itsankushdev@gmail.com instead.',true)}
+    finally {button.disabled=false}
+  };
 })();

@@ -52,22 +52,59 @@ function edit(p=null) {
   el('remove').textContent=p?.id.startsWith('base-')?(p.hidden?'Restore to portfolio':'Remove from portfolio'):'Delete';
   window.scrollTo(0,0);
 }
-function draw(items) {
+const make=(type,text,cls)=>{const n=document.createElement(type);if(text)n.textContent=text;if(cls)n.className=cls;return n};
+let savedItems=[],items=[];
+const featured='base-1'; // This project has its own place at the top of the page.
+function draw() {
   el('total').textContent='Projects ('+items.length+')';
-  el('rows').replaceChildren();
-  for(const p of items) {
-    const row=document.createElement('div'),info=document.createElement('div'),status=document.createElement('small'),button=document.createElement('button');
-    row.className='row';info.textContent=p.title;
-    status.textContent=(p.hidden?'Hidden · ':'')+(p.original?'Original · ':'')+p.kind;
-    button.textContent='Edit';button.onclick=()=>{notice();edit(p)};
-    info.append(status);row.append(info,button);el('rows').append(row);
-  }
+  el('orderTools').hidden=items.every((p,i)=>p.id===savedItems[i].id);
+  const movable=items.filter(p=>p.id!==featured);
+  el('rows').replaceChildren(...items.map(p=>{
+    const row=make('div','','row'),info=make('div',p.title),moves=make('div','','moves');
+    info.append(make('small',(p.id===featured?'Top of the page · ':'')+(p.hidden?'Hidden · ':'')+(p.original?'Original · ':'')+p.kind));
+    if(p.id!==featured) for(const [text,label,step] of [['↑','up',-1],['↓','down',1]]) {
+      const b=make('button',text),to=movable[movable.indexOf(p)+step];
+      b.type='button';b.disabled=!to;b.dataset.move=p.id+step;b.setAttribute('aria-label','Move '+p.title+' '+label);
+      b.onclick=()=>{
+        const at=items.indexOf(to);
+        items=items.filter(q=>q!==p);items.splice(at,0,p);draw();
+        const again=[...document.querySelectorAll('[data-move]')].find(n=>n.dataset.move===p.id+step);
+        if(again&&!again.disabled)again.focus();
+      };
+      moves.append(b);
+    }
+    const change=make('button','Edit');change.type='button';change.onclick=()=>{notice();edit(p)};
+    moves.append(change);row.append(info,moves);
+    return row;
+  }));
+}
+el('undoOrder').onclick=()=>{items=[...savedItems];draw()};
+el('saveOrder').onclick=()=>request('PUT',{section:'order',ids:items.map(p=>p.id)});
+const when=ms=>new Date(ms).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+function drawInbox({enquiries,errors,alerts}) {
+  el('inbox').hidden=false;
+  el('enquiryTotal').textContent='Enquiries ('+enquiries.length+')';
+  el('alertHelp').hidden=alerts;
+  el('enquiries').replaceChildren(...enquiries.map(q=>{
+    const row=make('div','','row'),info=make('div',q.name),mail=make('a',q.email),remove=make('button','Delete');
+    mail.href='mailto:'+encodeURIComponent(q.email).replace('%40','@');
+    const line=make('small',when(q.created_ms)+(alerts&&!q.alerted?' · no email alert sent':'')+' · ');line.append(mail);
+    info.append(line,make('p',q.message,'message'));
+    remove.type='button';remove.setAttribute('aria-label','Delete enquiry from '+q.name);
+    remove.onclick=()=>{if(confirm('Delete the enquiry from '+q.name+'?'))request('DELETE',{section:'enquiry',id:q.id})};
+    row.append(info,remove);
+    return row;
+  }));
+  if(!enquiries.length)el('enquiries').append(make('p','No enquiries yet.'));
+  el('errorBox').hidden=!errors.length;
+  el('errors').replaceChildren(...errors.map(e=>make('small',when(e.created_ms)+' · '+e.place+' · '+e.message)));
 }
 function signOut() {
   clearTimeout(timer);
   if(session)fetch('/api/projects',{method:'DELETE',headers:{'X-Portfolio-Session':session,'X-Sign-Out':'1'},keepalive:true,redirect:'error'}).catch(()=>{});
   session='';el('heroBox').hidden=true;el('heroBox').open=false;el('login').reset();el('login').hidden=false;
-  el('toolbar').hidden=el('panel').hidden=true;
+  el('toolbar').hidden=el('panel').hidden=el('inbox').hidden=true;
+  el('enquiries').replaceChildren();el('errors').replaceChildren();items=savedItems=[];
   el('rows').replaceChildren();edit();notice();
 }
 async function request(method,payload) {
@@ -75,7 +112,7 @@ async function request(method,payload) {
   const auth=method==='POST'?{'X-Portfolio-Login':btoa(Array.from(new TextEncoder().encode(JSON.stringify([el('username').value.trim(),el('key').value])),b=>String.fromCharCode(b)).join(''))}:{'X-Portfolio-Session':session};
   if(el('setup'))auth['X-Setup-Code']=el('setup').value.trim();
   const savingHero=payload?.section==='hero';
-  busy=true;
+  busy=true;let done;
   if(savingHero){notice();el('heroStatus').textContent='Saving…'}else notice('Connecting…');
   document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=true);
   try {
@@ -87,7 +124,7 @@ async function request(method,payload) {
     el('login').hidden=true;el('key').value='';el('panel').hidden=el('toolbar').hidden=false;
     if(savingHero){
       savedHero=data.hero;fillHero(savedHero);
-      el('heroStatus').textContent='Saved. Refresh the portfolio to see your new text.';
+      el('heroStatus').textContent='Saved. Your site shows the new text within a minute.';
       return;
     }
     if(method==='POST'){
@@ -96,10 +133,12 @@ async function request(method,payload) {
       savedHero=data.hero||originalHero;
       fillHero(savedHero);el('heroBox').hidden=false;
     }
-    draw(data.items);edit();
-    notice(method==='POST'?'':'Saved. Refresh your portfolio to see the update.');
+    savedItems=data.items;
+    if(payload.section!=='enquiry')items=[...savedItems]; // Deleting an enquiry keeps an unsaved order.
+    drawInbox(data);
+    done=()=>{draw();if(payload.section==='enquiry'){notice('Enquiry deleted.');return}edit();notice(method==='POST'?'':'Saved. Your site shows the change within a minute.')};
   } catch(e) {if(savingHero)el('heroStatus').textContent='Could not save. Your edits are still here.';notice(e.message||'Check the connection and sign in again.',true)}
-  finally {busy=false;document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=false)}
+  finally {busy=false;document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=false);if(done)done();else if(session)draw()}
 }
 el('login').onsubmit=e=>{e.preventDefault();request('POST',{})};
 el('logout').onclick=signOut;
