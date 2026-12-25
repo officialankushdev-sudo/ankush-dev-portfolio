@@ -54,16 +54,16 @@ function edit(p=null) {
 }
 const make=(type,text,cls)=>{const n=document.createElement(type);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let savedItems=[],items=[];
-const featured='base-1'; // This project has its own place at the top of the page.
+let promo=null; // The one video shown above the work, if any.
 function draw() {
   el('orderTools').hidden=items.every((p,i)=>p.id===savedItems[i].id);
-  const movable=items.filter(p=>p.id!==featured&&!p.hidden),removed=items.filter(p=>p.hidden);
+  const movable=items.filter(p=>p.id!==promo&&!p.hidden),removed=items.filter(p=>p.hidden);
   el('total').textContent='Projects ('+(items.length-removed.length)+')';
   el('removedBox').hidden=!removed.length;
   el('removedTotal').textContent='Removed from your site ('+removed.length+')';
   const line=p=>{
     const row=make('div','','row'),info=make('div',p.title),moves=make('div','','moves');
-    info.append(make('small',(p.id===featured?'Top of the page · ':'')+(p.original?'Original · ':'')+p.kind));
+    info.append(make('small',(p.id===promo?'Promo · above your work · ':'')+(p.original?'Original · ':'')+p.kind));
     if(movable.includes(p)) for(const [text,label,step] of [['↑','up',-1],['↓','down',1]]) {
       const b=make('button',text),to=movable[movable.indexOf(p)+step];
       b.type='button';b.disabled=!to;b.dataset.move=p.id+step;b.setAttribute('aria-label','Move '+p.title+' '+label);
@@ -79,6 +79,12 @@ function draw() {
     const quick=make('button',p.hidden?'Restore':'Delete',p.hidden?'':'delete');quick.type='button';
     quick.setAttribute('aria-label',(p.hidden?'Restore ':'Delete ')+p.title);
     quick.onclick=()=>p.hidden?restore(p):quickDelete(p);
+    if(p.kind==='video'&&!p.hidden) {
+      const star=make('button',p.id===promo?'Remove promo':'Set as promo');star.type='button';
+      star.setAttribute('aria-label',star.textContent+': '+p.title);
+      star.onclick=()=>request('PUT',{section:'promo',id:p.id===promo?null:p.id},{text:p.id===promo?'Promo removed.':'“'+p.title+'” is now your promo.'});
+      moves.append(star);
+    }
     moves.append(change,quick);row.append(info,moves);
     return row;
   };
@@ -145,7 +151,7 @@ async function request(method,payload,quick) {
     }
     // Deleting from a list keeps an order that has not been saved yet.
     const place=(quick||payload.section==='enquiry')&&!el('orderTools').hidden?new Map(items.map((p,i)=>[p.id,i])):null;
-    savedItems=data.items;items=[...savedItems];
+    savedItems=data.items;items=[...savedItems];promo=data.promo;
     if(place)items.sort((a,b)=>(place.get(a.id)??-1)-(place.get(b.id)??-1));
     drawInbox(data);
     done=()=>{draw();

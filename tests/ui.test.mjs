@@ -89,3 +89,24 @@ run('projects are deleted in one click and can be undone',phone,async({open,call
   assert.equal(asked,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(process.env.SHOT){await press('Delete Forgot Santa?');await page.getByText('Deleted “Forgot').waitFor();await page.screenshot({path:process.env.SHOT})}
 });
+
+run('phone: Drive videos use one mute button, keep the sound choice and stop on scroll',phone,async({open,session})=>{
+  const add=await session();
+  for(const id of ['1Q-e2sAY_nrzimpGAbO72jaJRF92gnd7n','1tMhCpGDr6ai_AVp-ys-48IzM5hNnXKvJ','1BX3LlUh75heKo_lxZYyEXavnW_WZ4ysU'])
+    await add('PUT',{url:'https://drive.google.com/file/d/'+id+'/view',title:'Film '+id.slice(0,3),kind:'video'});
+  const admin=await open('/Ankush');
+  await admin.fill('#username','ankush');await admin.fill('#key',KEY);await admin.click('#login button');await admin.waitForSelector('#panel:visible');
+  await admin.getByRole('button',{name:'Set as promo: Film 1Q-',exact:true}).click();await admin.getByText('is now your promo.').waitFor();
+  const page=await open();
+  assert.equal(await page.locator('#feature h3').textContent(),'Film 1Q-');
+  assert.equal(await page.locator('#feature .clip-frame button').count(),1);
+  assert.equal(await page.locator('iframe').count(),0);assert.equal(await page.locator('video[controls]').count(),0);
+  const show=sel=>page.evaluate(s=>document.querySelector(s).scrollIntoView({block:'center',behavior:'instant'}),sel);
+  const first='.grid .card:nth-child(1) .clip-frame',second='.grid .card:nth-child(2) .clip-frame';
+  await show(first);await plays(page,'1 muted');
+  await page.tap(first+' button');await plays(page,'1 sound');assert.equal(await labels(page),'Mute');
+  await show(second);await plays(page,'2 sound');
+  await page.tap(second+' button');await plays(page,'2 muted');assert.equal(await labels(page),'Play sound');
+  await show(first);await plays(page,'1 muted');
+  await show('#enquiry');await plays(page,'');
+});

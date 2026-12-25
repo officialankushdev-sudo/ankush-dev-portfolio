@@ -128,3 +128,31 @@ run('films support partial requests, which iPhones need',{},async({mf,url})=>{
   assert.equal((await get('bytes='+size+'-')).status,416);
   assert.equal((await mf.dispatchFetch(url+'/assets/missing.mp4')).status,404);
 });
+
+test('one video can be the promo, and it can be removed',async()=>{
+  const s=await start();try{
+    const send=await s.session(),promo=async()=>(await s.call('GET','/api/projects')).data.promo;
+    assert.equal(await promo(),'base-1');
+    const added=(await send('PUT',{url:'https://drive.google.com/file/d/1abcdefghijklmnopqrstuv/view',title:'Reel',kind:'video'})).data.items.find(p=>p.title==='Reel');
+    assert.equal((await send('PUT',{section:'promo',id:added.id})).status,200);assert.equal(await promo(),added.id);
+    assert.equal((await send('PUT',{section:'promo',id:'nope'})).status,400);
+    assert.equal((await s.call('PUT','/api/projects',{section:'promo',id:null})).status,401);
+    await send('DELETE',{id:added.id});assert.equal(await promo(),null,'a deleted promo leaves no empty section');
+    await send('PUT',{section:'promo',id:'base-1'});assert.equal(await promo(),'base-1');
+    await send('PUT',{section:'promo',id:null});assert.equal(await promo(),null);
+  }finally{await s.stop()}
+});
+test('Drive files play through the site only when they are in the portfolio',async()=>{
+  const asked=[],id='1abcdefghijklmnopqrstuv';let html=false;
+  const s=await start({drive:r=>{asked.push([r.url,r.headers.get('Range')]);
+    return html?new Response('<p>Sign in</p>',{headers:{'Content-Type':'text/html'}}):new Response('ab',{status:206,headers:{'Content-Type':'video/mp4','Content-Range':'bytes 0-1/9','Content-Disposition':'attachment','Set-Cookie':'a=b'}})}});
+  try{
+    const get=()=>s.mf.dispatchFetch(s.url+'/media/'+id+'.mp4',{headers:{Range:'bytes=0-1'}});
+    assert.equal((await get()).status,404);assert.equal(asked.length,0);
+    await (await s.session())('PUT',{url:'https://drive.google.com/file/d/'+id+'/view',title:'Reel',kind:'video'});
+    const res=await get();assert.equal(res.status,206);assert.equal(res.headers.get('Content-Range'),'bytes 0-1/9');
+    assert.equal(await res.text(),'ab');assert.equal(asked[0][1],'bytes=0-1');
+    assert.equal(res.headers.get('Set-Cookie'),null);assert.equal(res.headers.get('Content-Disposition'),null);
+    html=true;const bad=await get();assert.equal(bad.status,404);assert.doesNotMatch(await bad.text(),/Sign in/);
+  }finally{await s.stop()}
+});

@@ -7,7 +7,7 @@ export const site=fileURLToPath(new URL('../site/',import.meta.url));
 export const KEY='test_key_0123456789abcdef0123456789abcdef';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.jpg':'image/jpeg','.mp4':'video/mp4','.woff2':'font/woff2'};
 const csp=(await readFile(site+'_headers','utf8')).match(/^  Content-Security-Policy: .*$/gm).map(s=>s.split(': ').slice(1).join(': '));
-export async function start({bindings={},films=false,mail=()=>new Response('{}')}={}) {
+export async function start({bindings={},films=false,mail=()=>new Response('{}'),drive}={}) {
   const emails=[];
   const mf=new Miniflare(convertV4MiniflareOptions({
     modules:[{type:'ESModule',path:'_worker.js',contents:await readFile(site+'_worker.js','utf8')}],compatibilityDate:'2026-12-01',
@@ -24,6 +24,7 @@ export async function start({bindings={},films=false,mail=()=>new Response('{}')
       } catch {return new Response('Not found',{status:404})}
     }},
     async outboundService(request){
+      if(drive&&/google\.com$/.test(new URL(request.url).hostname))return drive(request);
       emails.push({url:request.url,auth:request.headers.get('Authorization'),body:await request.json()});
       return mail();
     }

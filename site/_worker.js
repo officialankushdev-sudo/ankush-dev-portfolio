@@ -72,6 +72,7 @@ async function allowed(request,env){
 const schema=[
   'CREATE TABLE IF NOT EXISTS portfolio_v1 (id TEXT PRIMARY KEY, content TEXT NOT NULL, media TEXT UNIQUE NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portfolio_hero (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS portfolio_promo (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portfolio_order (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS login_limits(bucket TEXT PRIMARY KEY,until_ms INTEGER,hits INTEGER)',
   'CREATE TABLE IF NOT EXISTS login_sessions(token_hash TEXT PRIMARY KEY,until_ms INTEGER)',
@@ -113,7 +114,9 @@ async function readAll(db) {
   const known=new Set(originals.map(p=>p.id)),rank=new Map(order.map((id,i)=>[id,i]));
   const items=[...saved.filter(p=>!known.has(p.id)),...originals.map(p=>saved.find(q=>q.id===p.id)||p)];
   const place=p=>rank.get(p.id)??-1;
-  return {hero,items:items.sort((a,b)=>place(a)-place(b))};
+  // The promo is one video shown above the work. Until it is chosen or removed, it is the first original.
+  const choice=await readRow(db,'portfolio_promo'),promo=choice?choice.id:originals[0].id;
+  return {hero,items:items.sort((a,b)=>place(a)-place(b)),promo:items.some(p=>p.id===promo&&!p.hidden)?promo:null};
 }
 async function adminData(env) {
   const db=env.DB;
@@ -128,8 +131,8 @@ async function publicList(request,env,ctx) {
   const hit=await caches.default.match(key).catch(()=>null);
   if(hit) return json(await hit.json());
   await prepareTables(env.DB);
-  const {hero,items}=await readAll(env.DB);
-  const data={hero,items:items.filter(p=>!p.hidden)};
+  const {hero,items,promo}=await readAll(env.DB);
+  const data={hero,promo,items:items.filter(p=>!p.hidden)};
   ctx.waitUntil(caches.default.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=60'}})).catch(()=>{}));
   return json(data);
 }
@@ -265,6 +268,14 @@ async function api(request,env,ctx) {
     await saveRow(env.DB,'portfolio_order',p.ids);
     return saved(request,env);
   }
+  if(p.section==='promo' && method==='PUT') {
+    if(p.id!==null) {
+      const {items}=await readAll(env.DB);
+      if(!items.some(q=>q.id===p.id&&!q.hidden&&q.kind==='video')) return error('Choose a video that is on your site.');
+    }
+    await saveRow(env.DB,'portfolio_promo',{id:p.id});
+    return saved(request,env);
+  }
   if(p.section==='enquiry' && method==='DELETE') {
     if(typeof p.id!=='string'||!uuid.test(p.id)) return error('Invalid ID.');
     await env.DB.prepare('DELETE FROM enquiries WHERE id=?').bind(p.id).run();
@@ -330,11 +341,41 @@ async function film(request,env) {
   head.set('Content-Length',String(to-from+1));
   return new Response(data.slice(from,to+1),{status:206,headers:head});
 }
+// Drive's own player cannot be muted or stopped from the page, so the site plays Drive files itself.
+// Web-sized copies in site/media are used first. Any other file in the portfolio is passed through from Drive.
+async function media(request,env,ctx) {
+  const path=new URL(request.url).pathname,match=/^\/media\/([\w-]{10,200})\.(mp4|jpg)$/.exec(path);
+  const local=match?.[2]==='mp4'?await film(request,env):await env.ASSETS.fetch(request);
+  if(!match||local.status!==404||!env.DB||!['GET','HEAD'].includes(request.method)) return local;
+  const [,id,type]=match;
+  await prepareTables(env.DB);
+  const {items}=await readAll(env.DB);
+  const uses=url=>driveFile(url||'')?.id===id;
+  const project=items.find(p=>!p.hidden&&(uses(p.url)||(type==='jpg'&&uses(p.poster))));
+  if(!project) return local; // Never fetch files that are not in the portfolio.
+  const key=new URL(uses(project.url)?project.url:project.poster).searchParams.get('resourcekey');
+  const source=(type==='jpg'?'https://drive.google.com/thumbnail?sz=w1200&id=':'https://drive.usercontent.google.com/download?export=download&confirm=t&id=')+id+(key?'&resourcekey='+encodeURIComponent(key):'');
+  const range=request.headers.get('Range');
+  const res=await fetch(source,{method:request.method,headers:type==='mp4'&&range?{Range:range}:{}});
+  const kind=res.headers.get('Content-Type')||'';
+  if(![200,206,416].includes(res.status)||(res.status!==416&&!(type==='jpg'?/^image\/(jpeg|png|webp)/:/^video\/(mp4|webm|quicktime)/).test(kind))) {
+    await res.body?.cancel();
+    ctx.waitUntil(report(env,'Drive file',new Error('Drive returned '+res.status+' '+kind.split(';')[0]+' for "'+project.title+'"')));
+    return new Response('Not found',{status:404,headers});
+  }
+  const out=new Headers({'Content-Type':kind,'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"});
+  for(const name of ['Content-Length','Content-Range','Accept-Ranges']) if(res.headers.has(name)) out.set(name,res.headers.get(name));
+  return new Response(res.body,{status:res.status,headers:out});
+}
 export default {
   async fetch(request,env,ctx) {
     const path=new URL(request.url).pathname;
     if(/^\/admin(?:\.html|\/|$)/i.test(path))return new Response('Not found',{status:404,headers});
     if(/^\/assets\/.+\.(mp4|webm)$/i.test(path))return film(request,env);
+    if(path.startsWith('/media/')) {
+      try {return await media(request,env,ctx)}
+      catch(e) {ctx.waitUntil(report(env,'Drive file',e));return new Response('Not found',{status:404,headers})}
+    }
     const handler={'/api/projects':api,'/api/contact':contact}[path];
     if(!handler)return env.ASSETS.fetch(request);
     if(!env.DB)return error('Connect a D1 database named DB, then redeploy.',503);

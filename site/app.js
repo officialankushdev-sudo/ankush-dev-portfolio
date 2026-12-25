@@ -72,13 +72,13 @@
   }
   const clips=[];
   let active=null,pending=false;
-  // With a mouse: hovering plays a clip, and one sound setting covers every clip.
-  // On touch: the most visible clip plays muted and each has its own sound button.
+  // One sound setting covers every clip. With a mouse, hovering plays a clip.
+  // On touch, the most visible clip plays, and it stops when scrolled away.
   const mouse=matchMedia('(hover:hover) and (pointer:fine)');
   let hovered=null,soundOn=false;
   const speaker='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>';
   function icon(item) {
-    const {v,b}=item, on=mouse.matches?soundOn&&!item.blocked:!v.muted;
+    const {v,b}=item, on=soundOn&&!item.blocked;
     b.innerHTML=speaker+(!on?'<path d="m16 10 5 5m0-5-5 5"/>':'<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>')+'</svg><span>'+(on?'Mute':'Play sound')+'</span>';
     b.setAttribute('aria-label',on?'Mute':'Play sound from the beginning');
   }
@@ -106,7 +106,7 @@
   function setSound(item,on){
     soundOn=on;
     clips.forEach(t=>{t.blocked=false});
-    if(on){hovered=item;startClip(item,true)}
+    if(on){if(mouse.matches)hovered=item;startClip(item,true)}
     else if(active)active.v.muted=true;
     clips.forEach(icon);
   }
@@ -140,7 +140,7 @@
       if(rating>score){score=rating;best=item}
     }
     if(best===active)return;
-    if(best)startClip(best,false);
+    if(best)startClip(best,soundOn&&!best.blocked);
     else {stopClip(active);active=null}
   }
   function scheduleClip(){
@@ -170,38 +170,56 @@
     b.onfocus=()=>{if(b.matches(':focus-visible'))hover(true)};
     b.onblur=()=>{if(!wrap.matches(':hover'))hover(false)};
     b.onclick=()=>{
-      if(mouse.matches){setSound(item,!soundOn||!!item.blocked);return}
-      if(v.muted||v.paused)startClip(item,true);
-      else {v.muted=true;icon(item)}
+      setSound(item,!soundOn||!!item.blocked);
     };
     v.onerror=()=>{
       observer.unobserve(wrap);
       if(active===item)active=null;
-      wrap.replaceWith(artwork(c));
+      const i=clips.indexOf(item);if(i>=0)clips.splice(i,1);
+      wrap.replaceWith(missing(c));
       scheduleClip();
     };
     observer.observe(wrap);scheduleClip();
   }
+  // Shows the whole piece uncropped, with a soft copy of it filling the space around it.
+  const backdrop=(wrap,url)=>wrap.style.setProperty('--cover','url('+JSON.stringify(url)+')');
+  const missing=c=>c.fallback?c.fallback():artwork(c);
   function handleMedia(c) {
     const media=c.firstElementChild;
     if(media.matches('img')) {
-      const fallback=()=>media.replaceWith(artwork(c));
+      const wrap=node('div','shot');
+      media.replaceWith(wrap);wrap.append(media);backdrop(wrap,media.currentSrc||media.src);
+      const fallback=()=>wrap.replaceWith(missing(c));
       media.onerror=fallback;
       if(media.complete && !media.naturalWidth) fallback();
     } else if(media.matches('video')) {
-      if(media.error) {media.replaceWith(artwork(c));return}
+      if(media.error) {media.replaceWith(missing(c));return}
 
       mountClip(media,c);
       if(media.poster) {
         const check=new Image();
+        check.onload=()=>{
+          if(media.isConnected)backdrop(c.firstElementChild,media.poster);
+        };
         check.onerror=()=>{
-          if(media.getAttribute('src').startsWith('assets/')) {
+          if(c.frame&&!check.src.endsWith(c.frame)) media.poster=check.src=c.frame; // The chosen cover is missing.
+          else if(media.getAttribute('src').startsWith('assets/')) {
             // Keep a playable MP4 even if only the poster is missing.
             media.removeAttribute('poster');
             media.preload='metadata';
           } else media.removeAttribute('poster');
         };
         check.src=media.poster;
+        if(c.frame&&feature.contains(c)) {
+          // The promo takes the shape of its film.
+          const frame=new Image();
+          frame.onload=()=>{
+            if(!media.isConnected)return;
+            c.classList.toggle('wide-film',frame.naturalWidth>frame.naturalHeight);
+            c.firstElementChild.style.aspectRatio=frame.naturalWidth+'/'+frame.naturalHeight;
+          };
+          frame.src=c.frame;
+        }
       }
     }
   }
@@ -212,8 +230,8 @@
     if(p.description) body.append(node('p','',p.description));
     c.append(body);
     let el;
-    if(p.embed) {
-      el=node('iframe');el.title=p.title;el.loading='lazy';el.allowFullscreen=true;
+    const player=()=>{
+      const el=node('iframe');el.title=p.title;el.loading='lazy';el.allowFullscreen=true;
       el.allow='fullscreen; picture-in-picture';el.referrerPolicy='strict-origin-when-cross-origin';
       if(p.provider==='drive') {
         el.allow='autoplay; fullscreen; picture-in-picture; encrypted-media';
@@ -222,7 +240,20 @@
         body.append(alt);
       }
       el.src=p.embed;el.onload=()=>el.dataset.playing='1';
-    } else if(p.kind==='video') {
+      return el;
+    };
+    const drive=p.provider==='drive'&&p.embed.match(/\/d\/([\w-]+)/)?.[1];
+    if(drive) {
+      // Play Drive files here, with Google's player only as a fallback.
+      const file='/media/'+drive;c.fallback=player;
+      if(p.kind==='video') {
+        el=node('video');el.playsInline=true;el.setAttribute('aria-label',p.title);
+        const cover=p.poster?.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]{10,})/)?.[1];
+        c.frame=file+'.jpg';
+        el.preload='none';el.poster=cover?'/media/'+cover+'.jpg':p.poster||c.frame;el.src=file+'.mp4';
+      } else {el=node('img');el.alt=p.title;el.loading='lazy';el.src=file+'.jpg'}
+    } else if(p.embed) el=player();
+    else if(p.kind==='video') {
       el=node('video');el.controls=false;el.playsInline=true;el.setAttribute('aria-label',p.title);
       el.preload=p.poster?'none':'metadata';if(p.poster) el.poster=p.poster;el.src=p.url;
     } else if(p.kind==='image') {
@@ -241,9 +272,9 @@
   async function load() {
     try {
       if(location.protocol.startsWith('http')) {
-        const res=await fetch('/api/projects',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+        const res=await fetch('/api/projects',{cache:'no-store',signal:AbortSignal.timeout(6000)});
         if(res.ok && res.headers.get('content-type')?.includes('application/json')) {
-          const {items,hero}=await res.json(), edits=new Map(items.map(p=>[p.id,p]));
+          const {items,hero,promo}=await res.json();
           if(hero){
             $('h1 .headline').textContent=hero.headline;
             const highlight=$('h1 .accent');
@@ -252,24 +283,22 @@
             $('.lede .wide').textContent=hero.subtext;
           }
           // The API sends every visible project in order. Unedited originals reuse the card already on the page.
-          const cards=new Map(base.map(c=>[c.dataset.id,c])),top=feature.firstElementChild,topID=top.dataset.id;
+          const cards=new Map(base.map(c=>[c.dataset.id,c])),top=feature.firstElementChild;
           const show=p=>p.original&&cards.get(p.id)||project(p);
-          const first=items.find(p=>p.id===topID),next=first&&show(first);
+          const first=items.find(p=>p.id===promo),next=first&&show(first);
           if(next!==top) {
-            const i=clips.findIndex(t=>top.contains(t.wrap));
-            if(i>=0){const [item]=clips.splice(i,1);observer.unobserve(item.wrap);if(active===item)active=null;stopClip(item)}
             if(next)top.replaceWith(next);else top.remove();
           }
-          grid.replaceChildren(...items.filter(p=>p.id!==topID).map(show));
+          grid.replaceChildren(...items.filter(p=>p.id!==promo).map(show));
         }
       }
     } catch { /* Display the original static portfolio if the API is offline. */ }
     if(!feature.children.length){feature.remove();$('.hero-grid').classList.add('solo')}
     allCards().filter(c=>!c.querySelector('.clip-frame')).forEach(handleMedia);
     applyFilter();
+    document.body.classList.add('ready');
     if(!grid.children.length && !feature.isConnected) grid.append(node('p','','New work is coming soon.'));
   }
-  handleMedia(base[0]);
   load();
 
   const form=$('#enquiry'), status=$('#enquiryStatus');

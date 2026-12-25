@@ -16,7 +16,6 @@ test('projects.json is valid and the only copy of the list',()=>{
     assert.match(p.id,/^base-\d+$/);assert.ok(['video','image'].includes(p.kind));
     for(const f of ['_worker.js','app.js','admin.js'])assert.ok(!read(f).includes(p.url),p.url+' repeated in '+f);
   }
-  assert.ok(read('admin.js').includes("featured='"+projects[0].id+"'"));
 });
 test('the editor default text matches the page',()=>{
   const hero=JSON.parse(read('admin.js').match(/const originalHero=(\{.*?\});/)[1]);

@@ -69,3 +69,9 @@ They run the real Worker with a temporary database and never send email. GitHub 
 
 Keep the repository private unless you are ready to share the source and included media. Deployment visibility is controlled separately by Cloudflare.
 
+
+## Google Drive files and the promo
+
+Drive files play in the site's own player, so the shared mute button and stop-on-scroll work. The Worker looks for a web-sized copy at `site/media/<Drive file ID>.mp4` or `.jpg` first (H.264, under 25 MB). If there is none, it passes the file through from Drive, but only for files in a visible project. If that fails, the page shows Google's player.
+
+One video can be the promo, shown above the work. Choose it in the editor with **Set as promo**. Without a promo, the section is not shown.

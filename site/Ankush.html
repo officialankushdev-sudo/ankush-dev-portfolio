@@ -124,7 +124,7 @@ input,textarea,select{max-width:100%}
 <form id="edit">
 <h2 id="heading">Add a project</h2>
 <label>Project link<input id="url" required maxlength="2048" placeholder="https://" spellcheck="false" autocapitalize="off"></label>
-<small>For Google Drive videos, paste the file’s sharing link and leave Detect automatically selected. Viewers need access to the file. YouTube, Shorts and Vimeo also support inline playback.</small>
+<small>For Google Drive, paste the file’s sharing link and set its access to “Anyone with the link”. MP4 videos (H.264) work best. YouTube, Shorts and Vimeo play in their own players.</small>
 <label>Display as<select id="mode"><option value="auto">Detect automatically</option><option value="video">Direct video</option><option value="image">Image or Drive image</option><option value="link">External link</option></select></label>
 <label>Title<input id="title" maxlength="100" placeholder="Optional · defaults to the website name"></label>
 <label>Category<input id="tag" maxlength="60" placeholder="Example · PRODUCT FILM"></label>
@@ -134,12 +134,12 @@ input,textarea,select{max-width:100%}
 <div class="tools"><button class="primary" id="save">Publish</button><button id="cancel" type="button" hidden>Cancel</button><button id="restoreBase" type="button" hidden>Restore original</button><button id="remove" type="button" hidden>Remove</button></div>
 </form>
 <section class="list projects"><h2 id="total">Projects</h2>
-<p>Use the arrows to change the order on your site, then save.</p>
+<p>Use the arrows to change the order on your site, then save. Set one video as your promo to show it at the top, above your work.</p>
 <div id="rows"></div>
 <details id="removedBox" hidden><summary id="removedTotal">Removed from your site</summary><div id="removed"></div></details>
 <div class="tools" id="orderTools" hidden><button class="primary" type="button" id="saveOrder">Save order</button><button type="button" id="undoOrder">Reset order</button></div></section>
 </div>
 </main>
-<script src="/admin.js?v=7"></script>
+<script src="/admin.js?v=8"></script>
 </body>
 </html>
