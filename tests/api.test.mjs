@@ -156,3 +156,13 @@ test('Drive files play through the site only when they are in the portfolio',asy
     html=true;const bad=await get();assert.equal(bad.status,404);assert.doesNotMatch(await bad.text(),/Sign in/);
   }finally{await s.stop()}
 });
+test('a Drive file is the first thing a fresh Worker is asked for',async()=>{
+  const {mkdtemp,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os');
+  const persist=await mkdtemp(tmpdir()+'/portfolio-'),id='1abcdefghijklmnopqrstuv';
+  try{
+    let s=await start({persist});
+    try{assert.equal((await (await s.session())('PUT',{url:'https://drive.google.com/file/d/'+id+'/view',title:'Reel',kind:'video'})).status,200)}finally{await s.stop()}
+    s=await start({persist,drive:()=>new Response('ab',{headers:{'Content-Type':'video/mp4'}})});
+    try{assert.equal((await s.mf.dispatchFetch(s.url+'/media/'+id+'.mp4')).status,200)}finally{await s.stop()}
+  }finally{await rm(persist,{recursive:true,force:true})}
+});

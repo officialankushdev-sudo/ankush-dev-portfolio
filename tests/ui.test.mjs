@@ -82,9 +82,14 @@ run('projects are deleted in one click and can be undone',phone,async({open,call
   await press('Delete Gear Mein Kyun?');await page.getByText('Deleted “Gear Mein Kyun?”.').waitFor();
   assert.ok(!(await titles()).includes('Gear Mein Kyun?'));assert.ok(await page.isVisible('#saveOrder'));
   assert.ok(await page.evaluate(()=>scrollY>300),'the page stays where it was');
-  const box=s=>page.locator(s).boundingBox();let note,bar;
-  await until(async()=>{note=await box('#message');bar=await box('#orderTools');return note.y>=0&&note.y+note.height<=bar.y&&bar.y+bar.height<=845})
-    .catch(()=>assert.fail('message and order bar are not both visible: '+JSON.stringify([note,bar])));
+  let seen;
+  await until(async()=>{
+    seen=await page.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect(),n=box('#message'),b=box('#orderTools'),v=visualViewport;
+      return {note:[n.top,n.bottom],bar:[b.top,b.bottom],height:innerHeight,visual:[v.offsetLeft,v.offsetTop,v.width,v.height,v.scale]};
+    });
+    return seen.note[0]>=0&&seen.note[1]<=seen.bar[0]&&seen.bar[1]<=seen.height+1;
+  }).catch(()=>assert.fail('message and order bar are not both visible: '+JSON.stringify(seen)));
   await page.click('#removedTotal');await press('Restore Gear Mein Kyun?');await page.getByText('Restored “Gear Mein Kyun?”.').waitFor();
   assert.ok((await titles()).includes('Gear Mein Kyun?'));
   assert.equal(asked,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -93,7 +98,7 @@ run('projects are deleted in one click and can be undone',phone,async({open,call
 
 run('phone: Drive videos use one mute button, keep the sound choice and stop on scroll',phone,async({open,session})=>{
   const add=await session();
-  for(const id of ['1Q-e2sAY_nrzimpGAbO72jaJRF92gnd7n','1tMhCpGDr6ai_AVp-ys-48IzM5hNnXKvJ','1BX3LlUh75heKo_lxZYyEXavnW_WZ4ysU'])
+  for(const id of ['1Q-e2sAY_nrzimpGAbO72jaJRF92gnd7n','1tMhCpGDr6ai_AVp-ys-48IzM5hNnXKvJ','1gUQBrCFYst8qBKbzKEeEKcgYpFcemGt6'])
     await add('PUT',{url:'https://drive.google.com/file/d/'+id+'/view',title:'Film '+id.slice(0,3),kind:'video'});
   const admin=await open('/Ankush');
   await admin.fill('#username','ankush');await admin.fill('#key',KEY);await admin.click('#login button');await admin.waitForSelector('#panel:visible');

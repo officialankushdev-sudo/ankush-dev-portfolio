@@ -348,6 +348,7 @@ async function media(request,env,ctx) {
   const local=match?.[2]==='mp4'?await film(request,env):await env.ASSETS.fetch(request);
   if(!match||local.status!==404||!env.DB||!['GET','HEAD'].includes(request.method)) return local;
   const [,id,type]=match;
+  await loadOriginals(request,env);
   await prepareTables(env.DB);
   const {items}=await readAll(env.DB);
   const uses=url=>driveFile(url||'')?.id===id;
