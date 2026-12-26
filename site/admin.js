@@ -41,7 +41,7 @@ function notice(text='',bad=false,stay=false) {
 }
 function edit(p=null) {
   current=p;
-  el('edit').reset();
+  el('edit').reset();uploadNote();
   if(p) fields.forEach(f=>el(f).value=p[f]||(f==='mode'?'auto':''));
   el('hide').checked=!!p?.hidden;
   el('heading').textContent=p?'Edit project':'Add a project';
@@ -116,6 +116,7 @@ function drawInbox({enquiries,errors,alerts}) {
   el('errors').replaceChildren(...errors.map(e=>make('small',when(e.created_ms)+' · '+e.place+' · '+e.message)));
 }
 function signOut() {
+  stopUpload?.();
   clearTimeout(timer);
   if(session)fetch('/api/projects',{method:'DELETE',headers:{'X-Portfolio-Session':session,'X-Sign-Out':'1'},keepalive:true,redirect:'error'}).catch(()=>{});
   session='';el('heroBox').hidden=true;el('heroBox').open=false;el('login').reset();el('login').hidden=false;
@@ -165,6 +166,96 @@ async function request(method,payload,quick) {
   } catch(e) {if(savingHero)el('heroStatus').textContent='Could not save. Your edits are still here.';notice(e.message||'Check the connection and sign in again.',true,!!quick&&!!session)}
   finally {busy=false;document.querySelectorAll('button,input,textarea,select').forEach(b=>b.disabled=false);if(done)done();else if(session)draw()}
 }
+// Uploads go straight to the site's own storage, in parts, so a weak connection only repeats one part.
+const PART=4*1024*1024,MAX_FILE=50*1024*1024,uploadHelp=el('uploadStatus').textContent;
+let stopUpload=null;
+function uploadNote(text=uploadHelp,bad=false) {el('uploadStatus').textContent=text;el('uploadStatus').className=bad?'bad':''}
+const extensions={'video/mp4':'mp4','video/quicktime':'mp4','video/webm':'webm','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+// iPhones and some editors save HEVC (H.265), which many phones and PCs cannot play.
+async function isHEVC(file) {
+  for(let at=0;at+16<=file.size;) {
+    const head=new DataView(await file.slice(at,at+16).arrayBuffer());
+    let size=head.getUint32(0);
+    const type=String.fromCharCode(...new Uint8Array(head.buffer,4,4));
+    if(size===1)size=Number(head.getBigUint64(8));
+    if(size===0)size=file.size-at;
+    if(size<8)return false;
+    if(type==='moov')return /hvc1|hev1/.test(new TextDecoder('latin1').decode(await file.slice(at,at+Math.min(size,8e6)).arrayBuffer()));
+    at+=size;
+  }
+  return false;
+}
+// Takes a cover picture from the video itself. Returns null if this device cannot play the file.
+async function coverOf(file) {
+  const v=document.createElement('video'),url=URL.createObjectURL(file);
+  const event=name=>new Promise((yes,no)=>{const t=setTimeout(()=>no(new Error('slow')),12000);v.addEventListener(name,()=>{clearTimeout(t);yes()},{once:true});v.addEventListener('error',()=>{clearTimeout(t);no(new Error('unplayable'))},{once:true})});
+  try {
+    v.muted=true;v.playsInline=true;v.preload='auto';
+    const loaded=event('loadeddata');v.src=url;v.load();await loaded;
+    const seeked=event('seeked');v.currentTime=Math.min(1.5,(v.duration||0)/2);await seeked;
+    const scale=Math.min(1,1200/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+    c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    return await new Promise(done=>c.toBlob(done,'image/jpeg',.84));
+  } catch {return null}
+  finally {v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
+}
+async function sendFile(blob,name,progress,state) {
+  for(let part=0;part*PART<blob.size;part++) {
+    const piece=blob.slice(part*PART,(part+1)*PART);
+    for(let attempt=1;;attempt++) {
+      if(state.stopped)throw new Error('Upload cancelled.');
+      const {status,data}=await new Promise(done=>{
+        const x=state.xhr=new XMLHttpRequest();
+        x.open('PUT','/api/upload?'+new URLSearchParams({name,size:blob.size,part}));
+        x.setRequestHeader('X-Portfolio-Session',session);x.setRequestHeader('Content-Type','application/octet-stream');
+        x.timeout=180000;x.responseType='json';
+        x.upload.onprogress=e=>progress(part*PART+Math.min(e.loaded,piece.size));
+        x.onloadend=()=>done({status:x.status,data:x.response});
+        x.send(piece);
+      });
+      if(status===200)break;
+      if(state.stopped)throw new Error('Upload cancelled.');
+      if(status===401)throw Object.assign(new Error(data?.error||'Sign in again.'),{signedOut:true});
+      if((status>=400&&status<500)||status===507||attempt===4)throw new Error(data?.error||'The connection was lost. Please try again.');
+      uploadNote('Weak connection. Trying again…');
+      await new Promise(r=>setTimeout(r,1000*attempt));
+    }
+    progress(Math.min(blob.size,(part+1)*PART));
+  }
+}
+el('pick').onclick=()=>el('file').click();
+el('file').onchange=async()=>{
+  const file=el('file').files[0];el('file').value='';
+  if(!file||busy||!session)return;
+  const type=file.type||{mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'}[file.name.split('.').pop().toLowerCase()],ext=extensions[type];
+  if(!ext){uploadNote('This file type does not work. Use MP4, WebM, JPG, PNG or WebP.',true);return}
+  if(file.size>MAX_FILE){uploadNote('This file is '+Math.ceil(file.size/1048576)+' MB. The limit is 50 MB, so export it smaller, for example in 1080p or 720p.',true);return}
+  const state={},id=crypto.randomUUID(),video=type.startsWith('video/'),others=[...document.querySelectorAll('button:not(#stopUpload)')];
+  busy=true;others.forEach(b=>b.disabled=true);
+  stopUpload=()=>{state.stopped=true;state.xhr?.abort()};
+  el('stopUpload').hidden=el('progress').hidden=false;el('pick').hidden=true;el('progress').value=0;
+  uploadNote('Preparing '+file.name+'…');
+  let failed;
+  try {
+    const cover=video?await coverOf(file):null,risky=video&&ext==='mp4'&&await isHEVC(file).catch(()=>false);
+    const total=file.size+(cover?.size||0),show=sent=>{el('progress').value=sent/total*100;uploadNote('Uploading '+file.name+' · '+Math.floor(sent/total*100)+'%')};
+    const name='uploads/'+id+'.'+ext,poster='uploads/'+id+(video?'.jpg':'');
+    await sendFile(file,name,show,state);
+    if(cover)await sendFile(cover,poster,n=>show(file.size+n),state);
+    el('url').value=name;el('mode').value='auto';el('poster').value=cover?poster:'';
+    if(!el('title').value)el('title').value=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,100);
+    const format=risky?' But it uses the HEVC format, which many phones cannot play. Exporting it as H.264 is safer.':video&&!cover?' But this device could not play it, so visitors may not be able to either. MP4 (H.264) is safest.':'';
+    uploadNote('Uploaded.'+format+' Check the title, then tap '+el('save').textContent+'.',!!format);
+  } catch(e) {failed=e;uploadNote(e.message,true)}
+  finally {
+    busy=false;stopUpload=null;others.forEach(b=>b.disabled=false);
+    el('stopUpload').hidden=el('progress').hidden=true;el('pick').hidden=false;
+    if(failed?.signedOut&&session){signOut();notice(failed.message,true)}
+    else if(session)draw();
+  }
+};
+el('stopUpload').onclick=()=>stopUpload?.();
 el('login').onsubmit=e=>{e.preventDefault();request('POST',{})};
 el('logout').onclick=signOut;
 el('cancel').onclick=()=>{notice();edit()};

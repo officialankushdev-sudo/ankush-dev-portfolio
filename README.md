@@ -70,6 +70,10 @@ They run the real Worker with a temporary database and never send email. GitHub 
 Keep the repository private unless you are ready to share the source and included media. Deployment visibility is controlled separately by Cloudflare.
 
 
+## Uploads
+
+**Upload video or image** in the editor stores a file in Cloudflare KV (binding `MEDIA`), in 4 MB parts, and serves it at `/uploads/`. A file can be up to 50 MB and all files together up to 950 MB, which stays inside the free 1 GB. The free plan also allows 1,000 KV writes a day, and each 4 MB uses one. Files that no project uses are removed an hour later, when the next upload starts.
+
 ## Google Drive files and the promo
 
 Drive files play in the site's own player, so the shared mute button and stop-on-scroll work. The Worker looks for a web-sized copy at `site/media/<Drive file ID>.mp4` or `.jpg` first (H.264, under 25 MB). If there is none, it passes the file through from Drive, but only for files in a visible project. If that fails, the page shows Google's player.

@@ -71,6 +71,7 @@ input,textarea,select{max-width:100%}
 .inbox .message{white-space:pre-line;color:var(--ink);margin:8px 0 0;font-weight:400}
 .inbox .row>button{flex:none}
 .inbox a{color:#284421;font-weight:650}
+#uploadBox{padding:14px;margin-bottom:14px;border:1px dashed #a9b397;border-radius:12px}#uploadBox p{margin:10px 0 0;font-size:.9rem;overflow-wrap:anywhere}#uploadBox progress{display:block;width:100%;margin-top:12px;accent-color:#4f7a00}#uploadBox .bad{color:#a63525}
 #message{z-index:2}#message button{background:white;margin-left:8px}
 .moves .delete{color:#a63525}
 #removedBox{margin-top:18px}#removedBox summary{padding:10px 0}
@@ -123,7 +124,14 @@ input,textarea,select{max-width:100%}
 <div id="panel" hidden>
 <form id="edit">
 <h2 id="heading">Add a project</h2>
-<label>Project link<input id="url" required maxlength="2048" placeholder="https://" spellcheck="false" autocapitalize="off"></label>
+<div id="uploadBox">
+<button type="button" class="primary" id="pick">Upload video or image</button>
+<input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" aria-label="Video or image file" hidden>
+<button type="button" id="stopUpload" hidden>Cancel upload</button>
+<progress id="progress" max="100" value="0" aria-label="Upload progress" hidden></progress>
+<p id="uploadStatus" role="status">Up to 50 MB. MP4 (H.264) in 1080p or lower works best.</p>
+</div>
+<label>Or paste a link<input id="url" required maxlength="2048" placeholder="https://" spellcheck="false" autocapitalize="off"></label>
 <small>For Google Drive, paste the file’s sharing link and set its access to “Anyone with the link”. MP4 videos (H.264) work best. YouTube, Shorts and Vimeo play in their own players.</small>
 <label>Display as<select id="mode"><option value="auto">Detect automatically</option><option value="video">Direct video</option><option value="image">Image or Drive image</option><option value="link">External link</option></select></label>
 <label>Title<input id="title" maxlength="100" placeholder="Optional · defaults to the website name"></label>
@@ -140,6 +148,6 @@ input,textarea,select{max-width:100%}
 <div class="tools" id="orderTools" hidden><button class="primary" type="button" id="saveOrder">Save order</button><button type="button" id="undoOrder">Reset order</button></div></section>
 </div>
 </main>
-<script src="/admin.js?v=8"></script>
+<script src="/admin.js?v=9"></script>
 </body>
 </html>

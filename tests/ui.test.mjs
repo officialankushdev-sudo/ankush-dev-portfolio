@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -121,4 +122,25 @@ run('the editor fits small phones',{viewport:{width:320,height:700},hasTouch:tru
   await page.fill('#username','ankush');await page.fill('#key',KEY);await page.click('#login button');await page.waitForSelector('#panel:visible');
   // A page that is too wide also widens innerWidth, so compare with the real screen.
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+run('a video uploaded on a phone goes live in the site player',phone,async({open,mf})=>{
+  const admin=await open('/Ankush');
+  await admin.fill('#username','ankush');await admin.fill('#key',KEY);await admin.click('#login button');await admin.waitForSelector('#panel:visible');
+  await admin.setInputFiles('#file',{name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('hello')});
+  assert.match(await admin.innerText('#uploadStatus'),/does not work/);
+  let dropped=0;
+  await admin.route('**/api/upload?*part=1*',r=>dropped++?r.continue():r.abort());
+  await admin.setInputFiles('#file',fileURLToPath(new URL('../site/assets/ai-advertising-paradox.mp4',import.meta.url)));
+  await admin.getByText('Uploaded. Check the title').waitFor();assert.equal(dropped,2,'a dropped part is sent again');
+  assert.equal(await admin.inputValue('#title'),'ai advertising paradox');
+  await admin.fill('#title','My upload');await admin.click('#save');await admin.getByText('Saved. Your site').waitFor();
+  await admin.getByRole('button',{name:'Set as promo: My upload',exact:true}).click();await admin.getByText('is now your promo.').waitFor();
+  const page=await open();
+  assert.equal(await page.locator('#feature h3').textContent(),'My upload');
+  assert.match(await page.locator('#feature video').getAttribute('poster'),/^uploads\/.+\.jpg$/);
+  await page.evaluate(()=>document.querySelector('#feature .clip-frame').scrollIntoView({block:'center',behavior:'instant'}));
+  await plays(page,'0 muted');
+  await until(()=>page.evaluate(()=>document.querySelector('#feature video').currentTime>.2));
+  if(process.env.SHOT_UPLOAD){await page.screenshot({path:process.env.SHOT_UPLOAD+'2.png'});await admin.evaluate(()=>document.querySelector('#uploadBox').scrollIntoView());await admin.screenshot({path:process.env.SHOT_UPLOAD+'1.png'})}
 });

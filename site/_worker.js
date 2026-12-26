@@ -16,9 +16,11 @@ const error=(message,status=400)=>json({error:message},status);
 const uuid=/^[0-9a-f-]{36}$/;
 const validID=id=>typeof id==='string'&&(uuid.test(id)||originals.some(p=>p.id===id));
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
+const uploadName=/^uploads\/[0-9a-f-]{36}\.(mp4|webm|jpg|png|webp)$/;
 function address(raw) {
   if(!raw || raw.length>2048) return '';
   if(/^assets\/[A-Za-z0-9_.-]+\.(mp4|webm|jpe?g|png|webp|gif|avif)$/i.test(raw)) return raw;
+  if(uploadName.test(raw)) return raw;
   try {
     const u=new URL(raw);
     return u.protocol==='https:' && !u.username && !u.password ? u.href : '';
@@ -74,6 +76,7 @@ const schema=[
   'CREATE TABLE IF NOT EXISTS portfolio_hero (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portfolio_promo (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portfolio_order (id INTEGER PRIMARY KEY, content TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS uploads(name TEXT PRIMARY KEY,size INTEGER NOT NULL,parts INTEGER NOT NULL,received INTEGER NOT NULL DEFAULT 0,created_ms INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS login_limits(bucket TEXT PRIMARY KEY,until_ms INTEGER,hits INTEGER)',
   'CREATE TABLE IF NOT EXISTS login_sessions(token_hash TEXT PRIMARY KEY,until_ms INTEGER)',
   'CREATE TABLE IF NOT EXISTS enquiries(id TEXT PRIMARY KEY,created_ms INTEGER NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,message TEXT NOT NULL,alerted INTEGER NOT NULL DEFAULT 0)',
@@ -302,6 +305,7 @@ async function api(request,env,ctx) {
   } else {
     const url=address(clean(p.url,2049)),poster=address(clean(p.poster,2049));
     if(!url|| (p.poster&&!poster)) return error('Use public HTTPS links or a local assets/ filename.');
+    for(const name of [url,poster]) if(uploadName.test(name)&&!(await uploaded(env,name))) return error('That upload did not finish. Please upload the file again.');
     const mode=['video','image','link'].includes(p.mode)?p.mode:'auto';
     const media=identify(url,mode);
     const tag=clean(p.tag,60)||({video:'VIDEO',image:'DESIGN',link:'PROJECT'})[media.kind];
@@ -322,6 +326,89 @@ async function api(request,env,ctx) {
     }
   }
   return saved(request,env);
+}
+// Files uploaded in the editor. KV (binding MEDIA) holds them in parts, and the uploads table says which files are complete.
+const PART=4*1024*1024,MAX_FILE=50*1024*1024,MAX_TOTAL=950*1000*1000; // The free KV plan holds 1 GB.
+const uploadTypes={
+  mp4:['video/mp4',b=>text4(b,4)==='ftyp'],webm:['video/webm',b=>b[0]===0x1a&&b[1]===0x45&&b[2]===0xdf&&b[3]===0xa3],
+  jpg:['image/jpeg',b=>b[0]===0xff&&b[1]===0xd8&&b[2]===0xff],png:['image/png',b=>b[0]===0x89&&text4(b,0).slice(1)==='PNG'],
+  webp:['image/webp',b=>text4(b,0)==='RIFF'&&text4(b,8)==='WEBP']
+};
+const text4=(b,at)=>String.fromCharCode(...b.subarray(at,at+4));
+const uploaded=(env,name)=>env.DB.prepare('SELECT * FROM uploads WHERE name=? AND received=parts').bind(name).first();
+// Frees the space of files no project uses. The hour leaves time for Undo and for filling in the form.
+async function clearUnused(env) {
+  const {results}=await env.DB.prepare('SELECT name,parts FROM uploads WHERE created_ms<? ORDER BY created_ms LIMIT 500').bind(Date.now()-3600000).all();
+  if(!results.length) return;
+  const saved=await env.DB.prepare('SELECT content FROM portfolio_v1').all();
+  const used=new Set(saved.results.flatMap(r=>{const p=JSON.parse(r.content);return [p.url,p.poster]}));
+  for(const {name,parts} of results.filter(r=>!used.has(r.name)).slice(0,6)) {
+    for(let i=0;i<parts;i++) await env.MEDIA.delete(name+':'+i);
+    await env.DB.prepare('DELETE FROM uploads WHERE name=?').bind(name).run();
+  }
+}
+async function upload(request,env) {
+  if(request.method!=='PUT') return error('Unsupported request.',405);
+  await prepareTables(env.DB);
+  const denied=await protect(request,env);
+  if(denied) return denied;
+  if(!env.MEDIA) return error('Upload storage is not connected.',503);
+  const q=new URL(request.url).searchParams,name=q.get('name')||'',size=Number(q.get('size')),part=Number(q.get('part'));
+  if(!uploadName.test(name)) return error('Use an MP4, WebM, JPG, PNG or WebP file.');
+  if(!Number.isSafeInteger(size)||size<16||size>MAX_FILE) return error('Files can be up to 50 MB.',413);
+  const parts=Math.ceil(size/PART),expected=part===parts-1?size-part*PART:PART;
+  if(!Number.isInteger(part)||part<0||part>=parts) return error('Invalid part.');
+  if(Number(request.headers.get('Content-Length'))!==expected) return error('Part of the file is missing. Please try again.');
+  const data=await request.arrayBuffer();
+  if(data.byteLength!==expected) return error('Part of the file is missing. Please try again.');
+  let row=await env.DB.prepare('SELECT * FROM uploads WHERE name=?').bind(name).first();
+  if(!row&&part===0) {
+    if(!uploadTypes[name.split('.')[1]][1](new Uint8Array(data))) return error('This file is damaged or is not the type its name says.');
+    await clearUnused(env);
+    const {total}=await env.DB.prepare('SELECT COALESCE(SUM(size),0) AS total FROM uploads').first();
+    if(total+size>MAX_TOTAL) return error('Your free storage is full. Delete some uploaded projects and try again in an hour.',507);
+    await env.DB.prepare('INSERT INTO uploads(name,size,parts,created_ms) VALUES(?,?,?,?) ON CONFLICT(name) DO NOTHING').bind(name,size,parts,Date.now()).run();
+    row={size,received:0};
+  }
+  // Parts arrive in order. The last one may be sent again after a lost connection, but a finished file never changes.
+  if(!row||row.size!==size||part>row.received) return error('Please start the upload again.',409);
+  if(part===row.received) {
+    await env.MEDIA.put(name+':'+part,data);
+    await env.DB.prepare('UPDATE uploads SET received=? WHERE name=? AND received=?').bind(part+1,name,part).run();
+  }
+  return json({ok:true});
+}
+async function serveUpload(request,env) {
+  const name=new URL(request.url).pathname.slice(1),missing=()=>new Response('Not found',{status:404,headers});
+  if(!uploadName.test(name)||!env.DB||!env.MEDIA||!['GET','HEAD'].includes(request.method)) return missing();
+  await prepareTables(env.DB);
+  const row=await uploaded(env,name);
+  if(!row) return missing();
+  const {size}=row,etag='"'+name.slice(8)+'"';
+  const head=new Headers({'Content-Type':uploadTypes[name.split('.')[1]][0],'Accept-Ranges':'bytes','ETag':etag,'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"});
+  let from=0,to=size-1,status=200;
+  const match=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||''),ifRange=request.headers.get('If-Range');
+  if(match&&(match[1]||match[2])&&(!ifRange||ifRange===etag)) {
+    from=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+    if(match[1]&&match[2]) to=Math.min(to,Number(match[2]));
+    if(from>to) return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+    head.set('Content-Range','bytes '+from+'-'+to+'/'+size);status=206;
+  }
+  head.set('Content-Length',String(to-from+1));
+  if(request.method==='HEAD') return new Response(null,{status,headers:head});
+  // Soon after an upload, a part can be briefly missing in other places, so do not remember that for long.
+  const options={type:'arrayBuffer',cacheTtl:Date.now()-row.created_ms>3600000?86400:60};
+  const read=async i=>{const data=await env.MEDIA.get(name+':'+i,options);if(!data) throw new Error('Part '+i+' of '+name+' is missing');return data};
+  let at=from,next=await read(Math.floor(from/PART));
+  const body=new ReadableStream({async pull(controller) {
+    const i=Math.floor(at/PART),data=next||await read(i);
+    next=null;
+    const end=Math.min(to+1,(i+1)*PART);
+    controller.enqueue(new Uint8Array(data,at-i*PART,end-at));
+    at=end;
+    if(at>to) controller.close();
+  }},{highWaterMark:0});
+  return new Response(body.pipeThrough(new FixedLengthStream(to-from+1)),{status,headers:head});
 }
 // Workers static assets ignore Range requests, but iPhones need them to play video.
 async function film(request,env) {
@@ -384,7 +471,11 @@ export default {
       try {return await media(request,env,ctx)}
       catch(e) {ctx.waitUntil(report(env,'Drive file',e));return new Response('Not found',{status:404,headers})}
     }
-    const handler={'/api/projects':api,'/api/contact':contact}[path];
+    if(path.startsWith('/uploads/')) {
+      try {return await serveUpload(request,env)}
+      catch(e) {ctx.waitUntil(report(env,'Uploaded file',e));return new Response('Not available',{status:503,headers})}
+    }
+    const handler={'/api/projects':api,'/api/contact':contact,'/api/upload':upload}[path];
     if(!handler)return env.ASSETS.fetch(request);
     if(!env.DB)return error('Connect a D1 database named DB, then redeploy.',503);
     try {
@@ -392,7 +483,7 @@ export default {
       return await handler(request,env,ctx);
     } catch(e) {
       ctx.waitUntil(report(env,request.method+' '+path,e));
-      return error(path==='/api/contact'?'Could not send your message.':'Could not access the portfolio. Check your D1 binding and try again.',503);
+      return error({'/api/contact':'Could not send your message.','/api/upload':'Could not store the file. Please try again.'}[path]||'Could not access the portfolio. Check your D1 binding and try again.',503);
     }
   }
 };

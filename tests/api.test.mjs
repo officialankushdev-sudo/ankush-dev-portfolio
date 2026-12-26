@@ -166,3 +166,42 @@ test('a Drive file is the first thing a fresh Worker is asked for',async()=>{
     try{assert.equal((await s.mf.dispatchFetch(s.url+'/media/'+id+'.mp4')).status,200)}finally{await s.stop()}
   }finally{await rm(persist,{recursive:true,force:true})}
 });
+
+test('uploads need a session, arrive whole and support partial requests',async()=>{
+  const s=await start();try{
+    const {data:{token}}=await s.login(),id=crypto.randomUUID(),name='uploads/'+id+'.mp4',P=4*1024*1024;
+    const file=new Uint8Array(P+1000).map((_,i)=>i*7%251);file.set([0,0,0,24,...Buffer.from('ftypmp42')]);
+    const put=async(part,{n=name,size=file.length,body=file.slice(part*P,(part+1)*P),session=token}={})=>{
+      const r=await s.mf.dispatchFetch(s.url+'/api/upload?'+new URLSearchParams({name:n,size,part}),{method:'PUT',headers:{'X-Portfolio-Session':session},body});await r.text();return r.status};
+    const get=(headers={},path='/'+name)=>s.mf.dispatchFetch(s.url+path,{headers});
+    assert.equal(await put(0,{session:'a'.repeat(64)}),401);
+    assert.equal(await put(0,{n:'uploads/'+id+'.html'}),400);
+    assert.equal(await put(0,{size:51*1024*1024}),413);
+    assert.equal(await put(0,{n:'uploads/'+id+'.jpg'}),400,'content must match the type');
+    assert.equal(await put(1),409,'parts arrive in order');
+    assert.equal(await put(0),200);assert.equal(await put(0),200,'a repeated part is fine');
+    assert.equal((await get()).status,404,'unfinished files are not served');
+    const save=(await s.session());
+    assert.equal((await save('PUT',{url:name,title:'Film'})).status,400);
+    assert.equal(await put(1,{body:file.slice(P,P+10)}),400);
+    assert.equal(await put(1),200);
+    const full=await get();assert.equal(full.status,200);assert.equal(full.headers.get('Content-Type'),'video/mp4');
+    assert.equal(full.headers.get('Content-Length'),String(file.length));
+    assert.deepEqual(Buffer.compare(Buffer.from(await full.arrayBuffer()),Buffer.from(file)),0);
+    const across=await get({Range:'bytes='+(P-5)+'-'+(P+4)});assert.equal(across.status,206);
+    assert.equal(across.headers.get('Content-Range'),'bytes '+(P-5)+'-'+(P+4)+'/'+file.length);
+    assert.deepEqual([...new Uint8Array(await across.arrayBuffer())],[...file.slice(P-5,P+5)]);
+    const tail=await get({Range:'bytes=-3'});assert.deepEqual([...new Uint8Array(await tail.arrayBuffer())],[...file.slice(-3)]);
+    assert.equal((await get({Range:'bytes=99999999-'})).status,416);
+    const {status,data}=await save('PUT',{url:name,title:'Film'});assert.equal(status,200);assert.equal(data.items[0].kind,'video');
+    // Old files are cleared only when no project uses them.
+    await s.db.prepare('UPDATE uploads SET created_ms=0').run();
+    const small=()=>put(0,{n:'uploads/'+crypto.randomUUID()+'.mp4',size:100,body:file.slice(0,100)});
+    assert.equal(await small(),200);assert.equal((await get()).status,200);
+    await save('DELETE',{id:data.items[0].id});assert.equal(await small(),200);
+    assert.equal((await get()).status,404);
+    const kv=await s.mf.getKVNamespace('MEDIA');assert.ok(!(await kv.list()).keys.some(k=>k.name.includes(id)));
+    await s.db.prepare('INSERT INTO uploads VALUES(?,949999950,1,1,?)').bind('uploads/full',Date.now()).run();
+    assert.equal(await small(),507);
+  }finally{await s.stop()}
+});

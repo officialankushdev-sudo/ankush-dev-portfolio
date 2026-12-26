@@ -10,8 +10,10 @@
     "directory": "site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/admin*", "!/admin.js", "/assets/*.mp4", "/assets/*.webm", "/media/*"]
+    "run_worker_first": ["/api/*", "/admin*", "!/admin.js", "/assets/*.mp4", "/assets/*.webm", "/media/*", "/uploads/*"]
   },
   // Keep the database here: a binding added only in the dashboard is removed by the next deploy.
-  "d1_databases": [{ "binding": "DB", "database_name": "ankush-portfolio", "database_id": "9ab2ded5-bceb-4112-a1d6-bfa8a7b30d57" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "ankush-portfolio", "database_id": "9ab2ded5-bceb-4112-a1d6-bfa8a7b30d57" }],
+  // Videos and images uploaded in the editor.
+  "kv_namespaces": [{ "binding": "MEDIA", "id": "b1ecbb4117974e148fa71f52ed6244ff" }]
 }

@@ -255,6 +255,7 @@
     } else if(p.embed) el=player();
     else if(p.kind==='video') {
       el=node('video');el.controls=false;el.playsInline=true;el.setAttribute('aria-label',p.title);
+      if(p.url.startsWith('uploads/')&&p.poster)c.frame=p.poster; // Made from the film, so it has the same shape.
       el.preload=p.poster?'none':'metadata';if(p.poster) el.poster=p.poster;el.src=p.url;
     } else if(p.kind==='image') {
       el=node('img');el.alt=p.title;el.loading='lazy';el.src=p.url;

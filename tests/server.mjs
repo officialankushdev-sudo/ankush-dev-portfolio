@@ -11,7 +11,7 @@ export async function start({persist,bindings={},films=false,mail=()=>new Respon
   const emails=[];
   const options=convertV4MiniflareOptions({
     modules:[{type:'ESModule',path:'_worker.js',contents:await readFile(site+'_worker.js','utf8')}],compatibilityDate:'2026-12-01',
-    d1Databases:['DB'],bindings:{ADMIN_KEY:KEY,...bindings},
+    d1Databases:['DB'],kvNamespaces:['MEDIA'],bindings:{ADMIN_KEY:KEY,...bindings},
     serviceBindings:{async ASSETS(request){
       let name=new URL(request.url).pathname;
       if(name==='/')name='/index.html';
