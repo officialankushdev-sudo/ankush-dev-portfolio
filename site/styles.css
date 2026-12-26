@@ -2,7 +2,7 @@
 @font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(assets/fonts/manrope.woff2) format("woff2")}
 :root{--ink:#10120f;--ink-2:#1b1f18;--text:#14170f;--dim:#565d50;--on-ink:#f4f6ee;--on-ink-dim:#b3b9aa;--line:#dfe3d7;--line-ink:#ffffff24;--accent:#c6fb42;--soft:#f3f5ee;--r:14px;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:68px;-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--text);font:400 1.0625rem/1.6 Manrope,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 [hidden]{display:none!important}
 h1,h2,h3,p,ol,figure{margin:0}
@@ -20,20 +20,22 @@ button{font:inherit;color:inherit}
 
 /* Header */
 .top{position:sticky;top:0;z-index:10;background:var(--ink);color:var(--on-ink);border-bottom:1px solid var(--line-ink)}
-.mast{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px;position:relative}
-.brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:800;letter-spacing:-.04em;text-decoration:none;white-space:nowrap}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:24px;height:52px;position:relative}
+.brand{display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:800;letter-spacing:-.04em;text-decoration:none;white-space:nowrap}
 .mast nav{display:none;gap:36px}
 .mast nav a{text-decoration:none;font-size:.95rem;font-weight:600;color:var(--on-ink-dim);padding:10px 0}
 .mast nav a:hover{color:var(--on-ink)}
 .hello{display:none!important}
-#navToggle{display:grid;place-content:center;gap:5px;width:44px;height:44px;border:1px solid #ffffff45;border-radius:50%;background:none;cursor:pointer}
+#navToggle{display:grid;place-content:center;gap:5px;width:44px;height:44px;margin-right:-12px;border:0;background:none;cursor:pointer}
 #navToggle span{display:block;width:18px;height:2px;background:currentColor;transition:transform .18s,opacity .18s}
 #navToggle[aria-expanded=true] span:first-child{transform:translateY(7px) rotate(45deg)}
 #navToggle[aria-expanded=true] span:nth-child(2){opacity:0}
 #navToggle[aria-expanded=true] span:last-child{transform:translateY(-7px) rotate(-45deg)}
-#navPanel{position:absolute;inset:100% 0 auto;background:var(--ink-2);border:1px solid var(--line-ink);border-top:0;border-radius:0 0 var(--r) var(--r);padding:6px 20px 12px;max-height:calc(100dvh - 90px);overflow:auto;box-shadow:0 18px 40px #0006}
+#navPanel{position:absolute;inset:100% 0 auto;background:var(--ink-2);border:1px solid var(--line-ink);border-top:0;border-radius:0 0 var(--r) var(--r);padding:6px 20px 12px;max-height:calc(100dvh - 70px);overflow:auto;box-shadow:0 18px 40px #0006}
 #navPanel a{display:block;padding:14px 0;text-decoration:none;font-weight:600;border-bottom:1px solid var(--line-ink)}
 #navPanel a:last-child{border:0;color:var(--accent)}
+.brand svg{width:29px;height:24px}
+.mast .btn.hello{min-height:0;padding:6px 16px;font-size:.88rem}
 @media(min-width:56rem){.mast nav{display:flex}.mast .hello{display:inline-flex!important}#navToggle,#navPanel{display:none!important}}
 
 /* Buttons */
